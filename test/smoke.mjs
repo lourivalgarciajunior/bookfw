@@ -1070,7 +1070,7 @@ function comAmostra(p, repeticoes = 40) {
   p.rodar('cap', 'move', arq, 'revisao');
   const b = p.rodar('build');
   const ms = readdirSync(join(p.dir, 'manuscrito')).find((f) => f.endsWith('.md'));
-  ok('build carimba a revisao sob o titulo', b.codigo === 0 && readFileSync(join(p.dir, 'manuscrito', ms), 'utf8').includes('_Revisao 2 —'));
+  ok('build carimba a revisao sob o titulo', b.codigo === 0 && readFileSync(join(p.dir, 'manuscrito', ms), 'utf8').includes('_Revisão 2 —'));
 
   // Sem revisao registrada o build avisa — e o aviso e o que muda o habito.
   const q = projeto('Obra Sem Revisao');
@@ -1786,6 +1786,81 @@ function comAmostra(p, repeticoes = 40) {
       : '';
     ok('# dentro de cerca sai no DOCX', ['# comentario A crase', '# comentario B til'].every((s) => xml.includes(s)));
     ok('## de cena continua fora do DOCX', !xml.includes('Secao solta'));
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 0.10.5 — os rotulos que o gerador escreve saem em portugues. O DOCX que ia a
+// revisor dizia "capitulo 01 · ato 1" numa obra dividida em Partes, carimbava
+// "Revisao" sem acento e punha no rosto o genero de fabrica "a definir".
+{
+  let Zip = null;
+  try { await import('docx'); Zip = (await import('jszip')).default; } catch { /* ausente */ }
+
+  if (!Zip) {
+    console.log('  PULADO  rotulos do docx — pacote `docx` ausente');
+  } else {
+    const p = projeto('Rotulos');
+    const pd = join(p.dir, 'docs', 'plano-diretor');
+    const arqPd = join(pd, readdirSync(pd).find((f) => f.endsWith('.md')));
+    writeFileSync(arqPd, readFileSync(arqPd, 'utf8') + [
+      '', '## Estrutura', '',
+      '| Parte | Capitulos | Funcao |', '|---|---|---|',
+      '| I — O comeco | 01 | abrir |', '',
+    ].join('\n'), 'utf8');
+    const capitulo = (titulo, ato) => {
+      p.rodar('cap', 'new', titulo);
+      const arq = readdirSync(join(p.dir, 'capitulos', 'backlog')).find((f) => f.endsWith('.md'));
+      const cam = join(p.dir, 'capitulos', 'backlog', arq);
+      writeFileSync(cam, readFileSync(cam, 'utf8').replace(/^ato:.*$/m, `ato: ${ato}`) + '\n\nProsa deste capitulo.\n', 'utf8');
+      p.rodar('cap', 'move', arq, 'revisao');
+    };
+    capitulo('Um', 1);
+    capitulo('Dois', 7);
+    p.rodar('revisao', 'primeira leitura');
+
+    const b = p.rodar('build');
+    const ms = readdirSync(join(p.dir, 'manuscrito')).find((f) => f.endsWith('.md'));
+    const manuscrito = readFileSync(join(p.dir, 'manuscrito', ms), 'utf8');
+    ok('o manuscrito carimba "Revisão" com acento', manuscrito.includes('_Revisão 1 —') && !manuscrito.includes('_Revisao 1'));
+    ok('e o console do build continua sem acento', b.saida.includes('revisao 1 —') && !b.saida.includes('revisão'));
+
+    const d = p.rodar('docx');
+    const nome = readdirSync(join(p.dir, 'manuscrito')).find((f) => f.endsWith('.docx'));
+    const z = await Zip.loadAsync(readFileSync(join(p.dir, 'manuscrito', nome)));
+    const xml = await z.file('word/document.xml').async('string');
+    const rodapes = await Promise.all(Object.keys(z.files).filter((f) => /^word\/footer\d*\.xml$/.test(f))
+      .map((f) => z.file(f).async('string')));
+
+    ok('o capitulo da Parte diz "parte", com o romano da tabela', xml.includes('>capítulo 01  ·  parte I<'));
+    ok('o ato fora da tabela continua "ato"', xml.includes('>capítulo 02  ·  ato 7<'));
+    ok('nenhum rotulo de capitulo sem acento', !xml.includes('>capitulo 0'));
+    ok('o rosto carimba "Revisão" com acento', xml.includes('>Revisão 1 —') && !xml.includes('>Revisao 1'));
+    ok('o rodape diz "revisão"', rodapes.some((r) => r.includes('revisão 1')) && !rodapes.some((r) => r.includes('revisao 1')));
+    // O autor de fabrica tambem e "a definir", em texto reto: o que nao pode
+    // sobrar e a corrida em italico, que e a do genero.
+    const generoNoRosto = xml.split('<w:r>').slice(1).some((r) => r.includes('>a definir<') && /<w:i\s*\/>/.test(r));
+    ok('o rosto nao imprime o genero de fabrica', !generoNoRosto);
+    ok('o nome do docx e o console nao mudam', nome.includes('— revisao 1.docx') && d.saida.includes('revisao 1 —'));
+
+    // Obra com genero de verdade continua com ele no rosto.
+    const yaml = join(p.dir, 'livro.yaml');
+    writeFileSync(yaml, readFileSync(yaml, 'utf8').replace(/^genero: .*$/m, 'genero: não-ficção técnica'), 'utf8');
+    p.rodar('docx');
+    const xml2 = await (await Zip.loadAsync(readFileSync(join(p.dir, 'manuscrito', nome)))).file('word/document.xml').async('string');
+    ok('o genero escrito pelo autor sai no rosto', xml2.includes('>não-ficção técnica<'));
+
+    // Sem tabela de Partes, o ato continua ato.
+    const q = projeto('Rotulos Sem Partes');
+    q.rodar('cap', 'new', 'So');
+    const arqQ = readdirSync(join(q.dir, 'capitulos', 'backlog')).find((f) => f.endsWith('.md'));
+    const camQ = join(q.dir, 'capitulos', 'backlog', arqQ);
+    writeFileSync(camQ, readFileSync(camQ, 'utf8').replace(/^ato:.*$/m, 'ato: 1') + '\n\nProsa.\n', 'utf8');
+    q.rodar('cap', 'move', arqQ, 'revisao');
+    q.rodar('docx');
+    const nomeQ = readdirSync(join(q.dir, 'manuscrito')).find((f) => f.endsWith('.docx'));
+    const xmlQ = await (await Zip.loadAsync(readFileSync(join(q.dir, 'manuscrito', nomeQ)))).file('word/document.xml').async('string');
+    ok('obra sem tabela de Partes diz "ato"', xmlQ.includes('>capítulo 01  ·  ato 1<') && !xmlQ.includes('parte I'));
   }
 }
 

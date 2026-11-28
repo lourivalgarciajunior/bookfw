@@ -4,7 +4,7 @@
  */
 import { join } from 'node:path';
 import { ESTADOS_ATIVOS, Erro, acharProjeto, c, capitulos, escrever, fragmentos, hoje, lerConfig, palavras, partes, prosaDe, rel } from './core.mjs';
-import { carimbo, revisaoAtual } from './revisao.mjs';
+import { carimbo, carimboDeLeitura, revisaoAtual } from './revisao.mjs';
 
 /** O corte que produz o manuscrito de trabalho — tudo que ja tem prosa completa. */
 export const CORTE_PADRAO = 'revisao';
@@ -92,7 +92,7 @@ export function build(args) {
   // manuscrito sai sem a linha — e o build avisa, porque e assim que duas
   // leituras acabam com o mesmo nome.
   const rev = revisaoAtual(raiz);
-  if (rev) saida.push(`_${carimbo(rev)}_\n`);
+  if (rev) saida.push(`_${carimboDeLeitura(rev)}_\n`);
   // A estrutura declarada no plano diretor chegando ao leitor: o divisor sai
   // quando o ato muda. Ato sem linha na tabela nao inventa titulo — avisa.
   const mapaPartes = partes(raiz);

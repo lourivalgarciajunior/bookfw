@@ -1,14 +1,14 @@
 ---
-status: Open
+status: Done
 date: 2026-11-28
 author: "Lourival Garcia"
 adr: "docs/adr/ADR-2026-09-05-revisao-da-obra-e-um-registro-append-only-com-numero-e-data-carimbado-no-manuscrito-e-no-docx.md"
-roadmap: "docs/roadmaps/wip/ROADMAP-2026-11-28-docx-imprime-os-rotulos-da-ferramenta-em-portugues-acentuado-e-com-o-nome-da-divisao-da-obra.md"
+roadmap: "docs/roadmaps/done/ROADMAP-2026-11-28-docx-imprime-os-rotulos-da-ferramenta-em-portugues-acentuado-e-com-o-nome-da-divisao-da-obra.md"
 ---
 
 # REQ: docx imprime os rotulos da ferramenta em portugues acentuado e com o nome da divisao da obra
 
-> Date: 2026-11-28 | Status: Open
+> Date: 2026-11-28 | Status: Done
 
 ## Motivation
 
@@ -28,12 +28,12 @@ O livro inteiro esta acentuado; o leitor ve a diferenca e a atribui ao autor.
 
 ## Acceptance Criteria
 
-- [ ] AC1 — O rotulo do capitulo no DOCX sai "capítulo NN" (com acento).
-- [ ] AC2 — Quando o plano diretor tem a tabela de Partes e ela tem linha para o `ato` do capitulo, o rotulo diz "parte <romano>"; sem a linha, continua "ato N"; sem `ato`, so o numero.
-- [ ] AC3 — O carimbo de leitura — rosto do DOCX e linha sob o titulo do manuscrito do `build` — sai "Revisão N — AAAA-MM-DD"; o rodape do DOCX sai "revisão N".
-- [ ] AC4 — O console (`status`, `build`, `docx`), o nome do arquivo DOCX ("— revisao N.docx") e o `pdf` ficam como estao: o nome do arquivo e chave do `pdf` e de registros de obra.
-- [ ] AC5 — O rosto nao imprime o genero quando ele e vazio ou "a definir".
-- [ ] AC6 — `npm run check` passa, com teste de fumaca cobrindo AC1 a AC5, provado por mutacao.
+- [x] AC1 — O rotulo do capitulo no DOCX sai "capítulo NN" (com acento).
+- [x] AC2 — Quando o plano diretor tem a tabela de Partes e ela tem linha para o `ato` do capitulo, o rotulo diz "parte <romano>"; sem a linha, continua "ato N"; sem `ato`, so o numero.
+- [x] AC3 — O carimbo de leitura — rosto do DOCX e linha sob o titulo do manuscrito do `build` — sai "Revisão N — AAAA-MM-DD"; o rodape do DOCX sai "revisão N".
+- [x] AC4 — O console (`status`, `build`, `docx`), o nome do arquivo DOCX ("— revisao N.docx") e o `pdf` ficam como estao: o nome do arquivo e chave do `pdf` e de registros de obra.
+- [x] AC5 — O rosto nao imprime o genero quando ele e vazio ou "a definir".
+- [x] AC6 — `npm run check` passa, com teste de fumaca cobrindo AC1 a AC5, provado por mutacao.
 
 ## Negative scope — o que esta REQ NAO faz
 
@@ -54,4 +54,4 @@ Nenhum ADR novo. Aplica o ADR-2026-09-05 (revisao carimbada no rosto e no rodape
 
 ## Linked Roadmap
 
-Roadmap: docs/roadmaps/wip/ROADMAP-2026-11-28-docx-imprime-os-rotulos-da-ferramenta-em-portugues-acentuado-e-com-o-nome-da-divisao-da-obra.md
+Roadmap: docs/roadmaps/done/ROADMAP-2026-11-28-docx-imprime-os-rotulos-da-ferramenta-em-portugues-acentuado-e-com-o-nome-da-divisao-da-obra.md

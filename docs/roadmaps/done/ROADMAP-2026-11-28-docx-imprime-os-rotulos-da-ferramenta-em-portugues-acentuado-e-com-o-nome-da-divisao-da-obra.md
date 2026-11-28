@@ -1,5 +1,5 @@
 ---
-status: wip
+status: done
 date: 2026-11-28
 req: "docs/req/REQ-2026-11-28-docx-imprime-os-rotulos-da-ferramenta-em-portugues-acentuado-e-com-o-nome-da-divisao-da-obra.md"
 squad: ""
@@ -7,7 +7,7 @@ squad: ""
 
 # Roadmap: docx imprime os rotulos da ferramenta em portugues acentuado e com o nome da divisao da obra
 
-> Created: 2026-11-28 | Status: wip
+> Created: 2026-11-28 | Status: done
 
 ## Context
 
@@ -20,10 +20,10 @@ revisao 17.
 
 ## Acceptance Criteria
 
-- [ ] Rotulo do capitulo acentuado e com o nome da divisao (AC1, AC2).
-- [ ] Carimbo de leitura e rodape acentuados; console, nome de arquivo e pdf intactos (AC3, AC4).
-- [ ] Genero "a definir" ou vazio fora do rosto (AC5).
-- [ ] `npm run check` verde, com teste provado por mutacao (AC6).
+- [x] Rotulo do capitulo acentuado e com o nome da divisao (AC1, AC2).
+- [x] Carimbo de leitura e rodape acentuados; console, nome de arquivo e pdf intactos (AC3, AC4).
+- [x] Genero "a definir" ou vazio fora do rosto (AC5).
+- [x] `npm run check` verde, com teste provado por mutacao (AC6).
 
 ## Status Legend
 ⬜ Pending · 🔄 In progress · ✅ Done · ❌ Blocked
@@ -69,7 +69,7 @@ grep -n "carimbo(\|cfg.genero\|capitulo " src/docx.mjs src/build.mjs src/status.
 > Dependencies: Wave 0. Um ML so: codigo e teste mudam juntos.
 
 ### ML-1A — os rotulos que o gerador escreve saem em portugues
-**Status:** 🔄 In progress
+**Status:** ✅ Done
 **Files affected:** `src/revisao.mjs`, `src/build.mjs`, `src/docx.mjs`, `test/smoke.mjs`, `CHANGELOG.md`, `package.json`, `package-lock.json`
 **Actions:**
 1. Em `src/revisao.mjs`, `carimboDeLeitura(r)` = "Revisão N — data"; `carimbo` fica para o console.
@@ -79,8 +79,13 @@ grep -n "carimbo(\|cfg.genero\|capitulo " src/docx.mjs src/build.mjs src/status.
 5. `test/smoke.mjs`: obra com e sem tabela de Partes; conferir `document.xml` e manuscrito, e que console e nome do arquivo nao mudaram. Mutacao em cada lado.
 6. Subir para 0.10.5 e registrar no `CHANGELOG.md`.
 **Acceptance criteria:**
-- [ ] AC1 a AC5 da REQ cobertos pelo teste novo
-- [ ] Mutacao faz o teste falhar; sem ela, `npm run check` verde
+- [x] AC1 a AC5 da REQ cobertos pelo teste novo
+- [x] Mutacao faz o teste falhar; sem ela, `npm run check` verde
+
+**Evidencia (2026-11-28):** `npm run check` OK. Mutacoes, uma por vez: "capitulo" sem acento derruba 4
+testes; divisao sempre "ato" derruba 1; genero sempre impresso derruba 1; `carimboDeLeitura` sem
+acento derruba 3. No DOCX da obra `os-oito-modelos`, revisao 17: "capítulo 01  ·  parte I" ate o 24,
+"Revisão 17 — 2026-11-28" no rosto e "revisão 17" no rodape.
 
 **Wave gates:**
 ```bash

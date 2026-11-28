@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.10.5 — 2026-11-28
+
+### Corrigido
+
+- **O DOCX imprime os rótulos do gerador em português.** O que o leitor vê e
+  não vem do manuscrito saía sem acento, e o rótulo do capítulo dizia "ato"
+  numa obra dividida em Partes:
+  - sob o título, "capítulo 01 · parte I" quando o plano diretor tem a tabela
+    de Partes com linha para o ato; sem a linha, continua "ato N";
+  - no rosto e no manuscrito do `build`, "Revisão N — data"; no rodapé,
+    "revisão N";
+  - o rosto não imprime mais o gênero de fábrica "a definir".
+
+  O console, o nome do arquivo ("— revisao N.docx") e o `pdf` ficam como
+  estavam. O gênero, o subtítulo e a nota da revisão são texto da obra e saem
+  como o autor os escreveu.
+
+Motivado por `pessoal/book/os-oito-modelos`, revisão 17: a leitura editorial
+da obra inteira registrou os três rótulos no DOCX que vai a revisor técnico.
+
 ## 0.10.4 — 2026-11-24
 
 ### Corrigido
