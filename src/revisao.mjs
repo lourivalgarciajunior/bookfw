@@ -62,6 +62,14 @@ export function revisaoAtual(raiz) {
 /** "Revisao 3 — 2026-09-05", pronto para carimbo. */
 export const carimbo = (r) => (r ? `Revisao ${r.numero} — ${r.data}` : '');
 
+/**
+ * O mesmo carimbo, para o que o LEITOR ve: o rosto do DOCX e a linha sob o
+ * titulo do manuscrito. O console continua com `carimbo`, sem acento, como as
+ * outras mensagens do CLI — e o nome do arquivo nao muda, porque o `pdf` o
+ * procura por "revisao N".
+ */
+export const carimboDeLeitura = (r) => (r ? `Revisão ${r.numero} — ${r.data}` : '');
+
 /** Commit curto do repositorio que contem a raiz, ou null. So leitura, nunca escreve. */
 export function commitAtual(raiz) {
   const r = spawnSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: raiz, encoding: 'utf8' });

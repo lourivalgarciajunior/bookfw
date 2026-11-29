@@ -15,7 +15,7 @@ import { pathToFileURL } from 'node:url';
 import { Erro, acharProjeto, c, canon, lerConfig, partes, rel } from './core.mjs';
 import { modoDeReferencia, trechosDeReferencia } from './biblia.mjs';
 import { acharTermos, campoXE, fichasDoIndice, limparCampo, termosDaCena } from './indice.mjs';
-import { carimbo, revisaoAtual } from './revisao.mjs';
+import { carimbo, carimboDeLeitura, revisaoAtual } from './revisao.mjs';
 import { CORTE_PADRAO, fragmentosEmitidos, prosaFinal, selecao } from './build.mjs';
 import { blocos, trechos } from './markdown.mjs';
 
@@ -308,9 +308,13 @@ export async function docx(args) {
     alignment: AlignmentType.CENTER, spacing: { after: 200 },
     children: [new TextRun({ text: texto(cfg.titulo).toUpperCase(), font: SERIF, size: 52, characterSpacing: 80 })],
   }));
+  // O genero de fabrica do `init` ("a definir") nao e texto da obra: no rosto,
+  // diria ao leitor que o autor esqueceu de preencher. Sem genero, o paragrafo
+  // fica vazio e guarda o espaco, para o autor nao subir.
+  const genero = /^a definir$/i.test(texto(cfg.genero)) ? '' : texto(cfg.genero);
   filhos.push(new Paragraph({
     alignment: AlignmentType.CENTER, spacing: { after: 900 },
-    children: [new TextRun({ text: texto(cfg.genero), font: SERIF, size: 20, italics: true, color: '666666' })],
+    children: genero ? [new TextRun({ text: genero, font: SERIF, size: 20, italics: true, color: '666666' })] : [],
   }));
   filhos.push(new Paragraph({
     alignment: AlignmentType.CENTER,
@@ -322,7 +326,7 @@ export async function docx(args) {
   if (rev) {
     filhos.push(new Paragraph({
       alignment: AlignmentType.CENTER, spacing: { before: 400 },
-      children: [new TextRun({ text: texto(carimbo(rev)), font: SERIF, size: 19, color: '888888', characterSpacing: 30 })],
+      children: [new TextRun({ text: texto(carimboDeLeitura(rev)), font: SERIF, size: 19, color: '888888', characterSpacing: 30 })],
     }));
     filhos.push(new Paragraph({
       alignment: AlignmentType.CENTER, spacing: { before: 80 },
@@ -380,11 +384,16 @@ export async function docx(args) {
     const nota = ressalva(cap.fm, cfg);
     if (nota) comNota++;
 
+    // A divisao com o nome que a obra da a ela: se o plano diretor tem a
+    // tabela de Partes e ela tem linha para o ato, o leitor le "parte I", o
+    // mesmo nome do divisor. Sem a linha, o ato continua ato.
+    const daParte = ato ? mapaPartes.get(ato) : null;
+    const divisao = daParte ? `parte ${texto(daParte.romano)}` : cap.fm.ato ? `ato ${texto(cap.fm.ato)}` : '';
     filhos.push(new Paragraph({
       pageBreakBefore: true,
       spacing: { before: 900, after: 60 }, alignment: AlignmentType.LEFT,
       children: [new TextRun({
-        text: `capitulo ${String(cap.numero).padStart(2, '0')}${cap.fm.ato ? `  ·  ato ${texto(cap.fm.ato)}` : ''}`,
+        text: `capítulo ${String(cap.numero).padStart(2, '0')}${divisao ? `  ·  ${divisao}` : ''}`,
         font: SERIF, size: 18, allCaps: true, characterSpacing: 60, color: '888888',
       })],
     }));
@@ -491,7 +500,7 @@ export async function docx(args) {
       children: [new Paragraph({
         alignment: AlignmentType.CENTER,
         children: [
-          ...(rev ? [new TextRun({ text: `revisao ${rev.numero}  ·  `, font: SERIF, size: 16, color: 'AAAAAA' })] : []),
+          ...(rev ? [new TextRun({ text: `revisão ${rev.numero}  ·  `, font: SERIF, size: 16, color: 'AAAAAA' })] : []),
           new TextRun({ children: [PageNumber.CURRENT], font: SERIF, size: 18, color: '888888' }),
         ],
       })],
