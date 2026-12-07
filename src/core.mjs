@@ -416,8 +416,49 @@ export function linhasDoSumario(corpo) {
  * Devolve Map<ato, { romano, titulo }>. Vazio quando nao ha tabela de Partes, e
  * isso nao e erro: obra sem Parte e o caso comum.
  */
-const ROMANO_DE = { 1: 'I', 2: 'II', 3: 'III', 4: 'IV', 5: 'V', 6: 'VI', 7: 'VII', 8: 'VIII', 9: 'IX', 10: 'X' };
-const DE_ROMANO = { i: 1, ii: 2, iii: 3, iv: 4, v: 5, vi: 6, vii: 7, viii: 8, ix: 9, x: 10 };
+/**
+ * Romano por CONVERSAO, e nao por tabela. As duas tabelas de antes paravam em
+ * dez, e obra com mais de dez Partes perdia o divisor da decima primeira em
+ * diante: `| XI — ... |` casava na expressao regular (`x` e `i` estao no
+ * conjunto) e morria na busca, com `ato` undefined e a Parte descartada em
+ * silencio. Medido em O Casco, 2026-12-07: doze Partes, dez divisores.
+ *
+ * O conjunto de letras da expressao regular NAO foi alargado para `lcdm`, e a
+ * razao esta medida no ML-0A do roadmap: com `[ivx]` o maior romano canonico
+ * contiguo e XXXIX, que e mais Parte do que qualquer livro tem, e alargar
+ * acrescentaria sete falsos positivos do portugues — LI, MI, CL, DL, ML, LIV e
+ * MIX sao todos canonicos, e todos palavra ou unidade.
+ */
+const ROMANOS = [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'],
+  [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']];
+const VALOR = { i: 1, v: 5, x: 10, l: 50, c: 100, d: 500, m: 1000 };
+
+export function romanoDe(n) {
+  if (!Number.isInteger(n) || n < 1) return '';
+  let resto = n;
+  let fora = '';
+  for (const [valor, letra] of ROMANOS) while (resto >= valor) { fora += letra; resto -= valor; }
+  return fora;
+}
+
+/**
+ * Devolve o inteiro, ou `undefined` quando o texto nao e romano CANONICO. A
+ * conferencia e por ida e volta: `IIII` soma 4, mas o 4 canonico e `IV`, entao
+ * nao bate e nao e numero. Sem essa guarda, trocar tabela por conversao faria
+ * titulo de Parte comecado por letra romana virar numero — era a tabela que, por
+ * acidente, recusava o que nao estava nela.
+ */
+export function deRomano(s) {
+  const texto = String(s || '').toUpperCase();
+  if (!texto || /[^IVXLCDM]/.test(texto)) return undefined;
+  let total = 0;
+  for (let i = 0; i < texto.length; i += 1) {
+    const atual = VALOR[texto[i].toLowerCase()];
+    const seguinte = VALOR[(texto[i + 1] || '').toLowerCase()] || 0;
+    total += atual < seguinte ? -atual : atual;
+  }
+  return total > 0 && romanoDe(total) === texto ? total : undefined;
+}
 
 export function partes(raiz) {
   const fora = new Map();
@@ -440,10 +481,15 @@ export function partes(raiz) {
   const lidas = bloco.slice(1).filter((l) => !separador(l)).map((l) => {
     const primeira = celulas(l)[0].replace(/\*\*/g, '').trim();
     const m = primeira.match(/^([ivx]+)\b\s*[—–-]?\s*(.*)$/i);
+    // Nao canonico nao parte a celula: `| IIII — algo |` fica com "IIII — algo"
+    // de titulo inteiro, e nao com romano "IIII" e titulo "algo". Antes, quem
+    // nao estava na tabela saia com `ato` undefined mas com a celula partida, e
+    // a regra da ordem nomeava a Parte com meia celula.
+    const ato = m ? deRomano(m[1]) : undefined;
     return {
-      ato: m ? DE_ROMANO[m[1].toLowerCase()] : undefined,
-      romano: m ? m[1].toUpperCase() : '',
-      titulo: (m ? m[2] : primeira).trim(),
+      ato,
+      romano: ato ? m[1].toUpperCase() : '',
+      titulo: (ato ? m[2] : primeira).trim(),
     };
     // Linha sem titulo e linha de gabarito ainda por preencher: nao vira Parte.
   }).filter((x) => x.titulo && !/^[\d\s]*$/.test(x.titulo));
@@ -452,7 +498,7 @@ export function partes(raiz) {
   lidas.forEach((x, i) => {
     const ato = comRomano ? x.ato : i + 1;
     if (!ato) return;
-    fora.set(ato, { romano: x.romano || ROMANO_DE[ato] || String(ato), titulo: x.titulo });
+    fora.set(ato, { romano: x.romano || romanoDe(ato) || String(ato), titulo: x.titulo });
   });
   return fora;
 }

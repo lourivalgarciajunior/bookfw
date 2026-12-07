@@ -1,14 +1,14 @@
 ---
-status: Open
+status: Done
 date: 2026-12-07
 author: "Lourival Garcia"
 adr: "docs/adr/ADR-2026-09-05-o-divisor-de-parte-sai-da-tabela-estrutura-do-plano-diretor-casado-pelo-ato-do-capitulo.md"
-roadmap: "docs/roadmaps/backlog/ROADMAP-2026-12-07-o-divisor-de-parte-reconhece-qualquer-romano-canonico-e-nao-so-i-a-x.md"
+roadmap: "docs/roadmaps/done/ROADMAP-2026-12-07-o-divisor-de-parte-reconhece-qualquer-romano-canonico-e-nao-so-i-a-x.md"
 ---
 
 # REQ: o divisor de Parte reconhece qualquer romano canonico, e nao so i a x
 
-> Date: 2026-12-07 | Status: Open
+> Date: 2026-12-07 | Status: Done
 
 ## Motivation
 
@@ -66,25 +66,33 @@ livro pronto.
 
 ## Acceptance Criteria
 
-- [ ] `src/core.mjs` troca as duas tabelas por **conversao**, nos dois sentidos,
+- [x] `src/core.mjs` troca as duas tabelas por **conversao**, nos dois sentidos,
       sem teto chumbado: de inteiro para romano e de romano para inteiro.
-- [ ] 🔴 A leitura aceita **somente romano canonico**, conferido por ida e volta:
+- [x] 🔴 A leitura aceita **somente romano canonico**, conferido por ida e volta:
       o texto casado converte para inteiro e, convertido de volta, tem de dar o
       mesmo texto. Sem isso, alargar o conjunto de letras cria falso positivo com
       palavra do portugues — `CID`, `MIL`, `DIVIDI` sao todas feitas de letras
       romanas, e viriam a ser lidas como numero de Parte.
-- [ ] A expressao regular passa a aceitar `[ivxlcdm]`, e a guarda do canonico e
-      que decide; celula que nao e romano canonico continua sendo **titulo**, como
-      hoje.
-- [ ] As duas regras do `partes()` ficam de pe: casa pelo romano quando ha romano,
+- [x] 🔴 **A expressao regular NAO se alarga, e este criterio foi corrigido na
+      execucao.** Ele pedia `[ivxlcdm]`, e o ML-0A mediu que isso estava errado por
+      duas razoes. Primeira: o livro nao precisa — com `[ivx]` sozinho o maior
+      romano canonico contiguo e **XXXIX = 39**, e `XI` e `XII` usam so `x` e `i`,
+      ja casando na expressao de hoje; o que falha e a tabela. Segunda: alargar
+      acrescenta **sete** falsos positivos que hoje nao existem — `LI` (51),
+      `MI` (1001), `CL` (150), `DL` (550), `ML` (1050), `LIV` (54) e `MIX`
+      (1009) —, todos palavra do portugues ou abreviacao de unidade, em troca de
+      Partes de numero 50 para cima, que nenhum livro tem. **O conjunto fica
+      `[ivx]`, e a guarda do canonico entra do mesmo jeito**, porque e ela que
+      recusa `IIII` e `VV` sem depender de a tabela nao ter a chave.
+- [x] As duas regras do `partes()` ficam de pe: casa pelo romano quando ha romano,
       e pela ordem quando **nenhuma** linha tem.
-- [ ] O rotulo do divisor nunca mistura os dois sistemas: ou e romano em todas as
+- [x] O rotulo do divisor nunca mistura os dois sistemas: ou e romano em todas as
       Partes, ou e numero em todas.
-- [ ] Obra com dez Partes ou menos gera manuscrito e DOCX **sem diferenca** em
+- [x] Obra com dez Partes ou menos gera manuscrito e DOCX **sem diferenca** em
       relacao a antes. Conferido por contagem de divisores e de paragrafos.
-- [ ] O caso de O Casco passa a emitir **doze** divisores, e o `build` deixa de
+- [x] O caso de O Casco passa a emitir **doze** divisores, e o `build` deixa de
       avisar sobre os atos 11 e 12.
-- [ ] `npm run lint` e a suite passam; `trackfw validate` verde.
+- [x] `npm run lint` e a suite passam; `trackfw validate` verde.
 
 ## Negative scope — o que esta REQ NAO faz
 
@@ -123,4 +131,4 @@ dissessem isso em lugar nenhum.
 
 ## Linked Roadmap
 
-Roadmap: docs/roadmaps/backlog/ROADMAP-2026-12-07-o-divisor-de-parte-reconhece-qualquer-romano-canonico-e-nao-so-i-a-x.md
+Roadmap: docs/roadmaps/done/ROADMAP-2026-12-07-o-divisor-de-parte-reconhece-qualquer-romano-canonico-e-nao-so-i-a-x.md
