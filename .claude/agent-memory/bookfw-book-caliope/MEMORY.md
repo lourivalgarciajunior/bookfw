@@ -1,3 +1,4 @@
 - [Contrato de cena e de linha unica](project_cena_parser_linha_unica.md) — o parser do bloco ```cena trunca valor quebrado em duas linhas, e o validate nao acusa
 - [Mapa de promessas sem gate](project_mapa_promessas_sem_gate.md) — o validate nao confere o mapa do sumario contra os contratos; levante os campos antes de escrever
 - [Renumerar promessas religa cenas](project_renumerar_promessas_religa_cenas.md) — PD replanejado com P1..Pn novos faz contrato antigo contar como plantio falso
+- [PD sem SUM e ato numerico](project_pd_sem_sumario_e_ato_numerico.md) — PD sozinho reprova o validate por construcao; divisor de Parte so casa ato numerico, 2a/2b ficam sem
