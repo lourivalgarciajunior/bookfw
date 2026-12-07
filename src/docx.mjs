@@ -9,7 +9,7 @@
  * tres livros para tras. Ver ADR-2026-08-31.
  */
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { Erro, acharProjeto, c, canon, lerConfig, partes, rel } from './core.mjs';
@@ -554,10 +554,42 @@ export async function docx(args) {
   // O nome carrega a revisao: dois DOCX de revisoes diferentes nunca mais tem
   // o mesmo nome. Sem revisao registrada, sai com o nome antigo e AVISA — nao
   // bloqueia, porque rascunho para uso proprio nao deveria exigir cerimonia.
+  //
+  // E carrega o subtitulo, quando existe: a ADR-2026-09-05 fechou o eixo
+  // REVISAO, e colecao nao existia quando ela foi escrita. Sem isto, os tres
+  // volumes de O Casco na revisao 4 sairiam como "O Casco — revisao 4.docx",
+  // que e a mesma falha dela num eixo novo.
+  //
+  // O dois-pontos se recusa aqui pelo mesmo motivo que o `checaTitulo` o recusa
+  // no titulo de artefato: no NTFS ele abre um alternate data stream e o arquivo
+  // fica com 0 byte, sem erro. A guarda cobre so o campo que esta REQ
+  // acrescenta ao nome — o `titulo` continua sem guarda, por decisao anterior.
+  const subNoNome = texto(cfg.subtitulo);
+  if (subNoNome.includes(':')) {
+    throw new Erro([
+      'subtitulo com ":" — ele entra no nome do arquivo, e no NTFS o dois-pontos',
+      '       abre um alternate data stream: o .docx fica com 0 byte e sem erro.',
+      '       Use travessao ou hifen no `subtitulo` do livro.yaml.',
+    ].join(String.fromCharCode(10)));
+  }
+  const miolo = [texto(cfg.titulo) || 'manuscrito', subNoNome].filter(Boolean).join(' — ');
   const nome = rev
-    ? `${texto(cfg.titulo) || 'manuscrito'} — revisao ${rev.numero}.docx`
-    : `${texto(cfg.titulo) || 'manuscrito'} — versao de leitura.docx`;
+    ? `${miolo} — revisao ${rev.numero}.docx`
+    : `${miolo} — versao de leitura.docx`;
   const alvo = join(raiz, 'manuscrito', nome);
+  // Caminho acima do limite classico do Windows: o Node escreve (o libuv passa
+  // por cima do MAX_PATH) e o Word por COM nao abre — sucesso aparente, arquivo
+  // inutilizavel. A ADR-2026-12-07 decidiu recusar, com o numero medido.
+  const LIMITE_CAMINHO = 260;
+  if (resolve(alvo).length > LIMITE_CAMINHO) {
+    throw new Erro([
+      `o caminho do arquivo teria ${resolve(alvo).length} caracteres, e o limite do Windows e ${LIMITE_CAMINHO}.`,
+      '       O Node escreveria o arquivo, mas o Word (que o `bookfw pdf` usa) nao',
+      '       o abriria, e o Explorer diria que o caminho nao existe.',
+      '       Encurte o `titulo` ou o `subtitulo` do livro.yaml, ou mova o projeto',
+      '       para uma pasta mais curta.',
+    ].join(String.fromCharCode(10)));
+  }
   mkdirSync(join(raiz, 'manuscrito'), { recursive: true });
   // O leitor costuma estar com o arquivo anterior aberto no Word quando pede
   // a versao nova. No Windows isso e EBUSY, e o stack trace cru nao ajuda

@@ -1872,7 +1872,9 @@ function comAmostra(p, repeticoes = 40) {
 // O subtitulo da obra (REQ-2026-12-07): a chave vive no livro.yaml, e o build
 // a emite sob o titulo. Obra sem a chave tem de sair byte a byte como antes.
 {
-  const p = projeto('Obra Com Subtitulo');
+  // O nome do projeto NAO contem a palavra "subtitulo" de proposito: o validate
+  // ecoa o titulo da obra, e a assercao do fim procura essa palavra na saida.
+  const p = projeto('Obra Com Chave Nova');
   const yaml = join(p.dir, 'livro.yaml');
 
   ok('init declara a chave subtitulo no livro.yaml',
@@ -1897,7 +1899,7 @@ function comAmostra(p, repeticoes = 40) {
 
   ok('build emite o subtitulo sob o titulo', b.codigo === 0 && comSub.includes('_o que ninguem testou_'));
   ok('o subtitulo vem depois do H1 e antes do autor',
-    comSub.indexOf('# Obra Com Subtitulo') < comSub.indexOf('_o que ninguem testou_'));
+    comSub.indexOf('# Obra Com Chave Nova') < comSub.indexOf('_o que ninguem testou_'));
   ok('a chave vazia nao emite linha nenhuma',
     Buffer.compare(semSub, Buffer.from(comSub.replace('_o que ninguem testou_' + NL + NL, ''), 'utf8')) === 0);
 
@@ -1968,6 +1970,71 @@ function comAmostra(p, repeticoes = 40) {
     ok('o metadado title carrega titulo e subtitulo',
       core.includes('Rosto Com Subtitulo — o preco do casco'));
     ok('sem subtitulo o rosto nao tem o paragrafo', !xmlSem.includes('>o preco do casco<'));
+  }
+}
+
+// ---------------------------------------------------------------------------
+// ML-2B — o nome do arquivo carrega o subtitulo, fechando no eixo VOLUME o que a
+// ADR-2026-09-05 fechou no eixo revisao; e recusa o nome que o Windows nao
+// honra, pela ADR-2026-12-07.
+{
+  let temDocx2 = true;
+  try { await import('docx'); } catch { temDocx2 = false; }
+  if (!temDocx2) {
+    console.log('  PULADO  nome do arquivo com subtitulo — pacote `docx` ausente');
+  } else {
+    const NL3 = String.fromCharCode(10);
+    const comProsa = (p) => {
+      p.rodar('cap', 'new', 'Cap');
+      const a = readdirSync(join(p.dir, 'capitulos', 'backlog')).find((f) => f.endsWith('.md'));
+      const cp = join(p.dir, 'capitulos', 'backlog', a);
+      writeFileSync(cp, readFileSync(cp, 'utf8') + NL3 + NL3 + 'Prosa.' + NL3, 'utf8');
+      p.rodar('cap', 'move', a, 'revisao');
+    };
+    const docxDe = (p) => readdirSync(join(p.dir, 'manuscrito')).filter((f) => f.endsWith('.docx'));
+    const setSub = (p, s) => {
+      const y = join(p.dir, 'livro.yaml');
+      writeFileSync(y, readFileSync(y, 'utf8').replace(/^subtitulo:.*$/m, 'subtitulo: ' + s), 'utf8');
+    };
+
+    // Sem subtitulo: o nome de hoje, nas duas formas.
+    const s = projeto('O Casco');
+    comProsa(s);
+    s.rodar('docx');
+    ok('sem subtitulo e sem revisao, o nome de hoje',
+      docxDe(s).includes('O Casco — versao de leitura.docx'));
+    s.rodar('revisao', 'a primeira');
+    s.rodar('docx');
+    ok('sem subtitulo e com revisao, o nome de hoje',
+      docxDe(s).includes('O Casco — revisao 1.docx'));
+
+    // Dois volumes com o MESMO titulo e subtitulos diferentes: e o caso de
+    // O Casco, e o motivo desta REQ existir.
+    const v1 = projeto('O Casco'); comProsa(v1); setSub(v1, 'A noite que ninguem testou');
+    const v2 = projeto('O Casco'); comProsa(v2); setSub(v2, 'Ate quando se fica');
+    v1.rodar('revisao', 'a quarta'); v2.rodar('revisao', 'a quarta');
+    v1.rodar('docx'); v2.rodar('docx');
+    const n1 = docxDe(v1); const n2 = docxDe(v2);
+    ok('o nome carrega o subtitulo',
+      n1.some((f) => f.includes('A noite que ninguem testou'))
+      && n2.some((f) => f.includes('Ate quando se fica')));
+    ok('dois volumes com o mesmo titulo nao repetem nome', !n1.some((f) => n2.includes(f)));
+
+    // O dois-pontos: recusa, em vez de 0 byte em silencio.
+    const d = projeto('Obra Com Dois Pontos'); comProsa(d);
+    setSub(d, '"uma pergunta: quem fica"');
+    const rd = d.rodar('docx');
+    ok('subtitulo com ":" e recusado, e a mensagem diz por que',
+      rd.codigo !== 0 && rd.saida.includes('alternate data stream'));
+
+    // Caminho longo: recusa com o numero medido, porque o Node escreveria e o
+    // Word nao abriria.
+    const L = projeto('Obra De Caminho Longo'); comProsa(L);
+    setSub(L, 'a'.repeat(240));
+    const rl = L.rodar('docx');
+    ok('caminho acima do limite e recusado com o numero medido',
+      rl.codigo !== 0 && /\d{3} caracteres/.test(rl.saida));
+    ok('a recusa do caminho longo diz o que fazer', rl.saida.includes('Encurte'));
   }
 }
 

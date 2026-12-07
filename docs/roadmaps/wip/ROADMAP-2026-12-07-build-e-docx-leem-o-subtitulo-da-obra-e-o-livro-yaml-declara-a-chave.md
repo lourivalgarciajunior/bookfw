@@ -278,19 +278,25 @@ node -e "console.log(require('path').resolve('.').length)"
 ```
 
 ### ML-2B — o nome do arquivo carrega o subtitulo
-**Status:** ⬜ Pending
+**Status:** ✅ Done
 **Files affected:** `src/docx.mjs`, `test/smoke.mjs`
-**Actions:**
-1. Em `src/docx.mjs:546-547`, o nome passa a
-   `<titulo> — <subtitulo> — revisao N.docx` quando ha subtitulo. Sem subtitulo,
-   exatamente o nome de hoje, nas duas formas (com revisao e "versao de leitura").
-2. Aplicar o que o ML-2A decidiu para caminho longo.
-3. Teste: dois volumes com o mesmo `titulo` e subtitulos diferentes produzem
-   **nomes diferentes** — que e o caso de O Casco e o motivo desta REQ.
+**Actions:** executadas em 2026-12-07.
+
+1. O nome passa a `<titulo> — <subtitulo> — revisao N.docx` quando ha subtitulo, e
+   fica exatamente o de hoje quando nao ha, nas duas formas (com revisao e
+   `versao de leitura`).
+2. Guarda do dois-pontos **no campo novo**, com a mensagem das guardas que ja
+   existiam, porque ele entra no nome e o NTFS o transforma em alternate data
+   stream. O `titulo` continua sem guarda — residual declarado no ML-0A.
+3. Guarda de caminho, pela ADR-2026-12-07: recusa acima de 260 caracteres, com
+   o numero medido, dizendo que o Node escreveria e o Word nao abriria, e
+   oferecendo as duas saidas.
+
 **Acceptance criteria:**
-- [ ] dois volumes, mesmo titulo, subtitulos diferentes, nomes de arquivo diferentes
-- [ ] obra sem subtitulo mantem o nome de hoje, nas duas formas
-- [ ] o comportamento de caminho longo e o que o ML-2A declarou
+- [x] dois volumes, mesmo titulo, subtitulos diferentes, nomes de arquivo diferentes
+- [x] obra sem subtitulo mantem o nome de hoje, nas duas formas
+- [x] o comportamento de caminho longo e o que o ML-2A declarou
+- [x] subtitulo com `:` e recusado, e a mensagem diz por que
 
 **Wave gates:**
 ```bash
@@ -302,21 +308,54 @@ trackfw validate
 > Dependencies: Wave 2.
 
 ### ML-3A — os tres volumes de O Casco saem identicos
-**Status:** ⬜ Pending
-**Files affected:** nenhum neste repositorio
-**Actions:**
-1. Nos tres volumes de `pessoal/book/o-casco`, que **nao** usam a chave, rodar
-   `build`, `docx` e `pdf` e comparar com os artefatos de antes: manuscrito por
-   hash, DOCX e PDF por nome e por contagem de paginas (125, 98 e 160 na revisao
-   4).
-2. Rodar `bookfw validate` nos tres.
-3. Nao commitar nada na obra: a comparacao e medicao, e a decisao de mover o
-   subtitulo do `titulo` para a chave e da obra, com DEC.
+**Status:** ✅ Done
+**Files affected:** nenhum, em nenhum repositorio
+**Actions:** executadas em 2026-12-07.
+
+🔴 **Rodado em COPIA, e nao na obra.** O `titulo` dos tres volumes mudou no
+mesmo dia, pela DEC da capa, entao gerar dentro da obra criaria um par de
+artefatos novo ao lado do da revisao 4 — e a regra da obra e um par por pasta.
+As tres pastas foram copiadas para fora, sem os DOCX e PDF, e medidas la.
+
+**1. Manuscrito, por hash (sem CR), contra o commitado:**
+
+| Volume | Linha de base | Com o codigo novo |
+|---|---|---|
+| 1 | `bcbcc9dd6e042cf3` | `bcbcc9dd6e042cf3` |
+| 2 | `0945df6e678e99e5` | `0945df6e678e99e5` |
+| 3 | `110431131b4be5c5` | `110431131b4be5c5` |
+
+Byte a byte iguais nos tres. A chave esta **ausente** nos tres `livro.yaml`,
+que e exatamente o caso que esta medicao existe para cobrir.
+
+**2. DOCX, por contagem de paragrafos do `word/document.xml`:**
+
+| Volume | Total novo / velho | Rosto + front matter novo / velho |
+|---|---|---|
+| 1 | 1208 / 1208 | 434 / 434 |
+| 2 | 988 / 988 | 988 / 988 |
+| 3 | 1738 / 1738 | 429 / 429 |
+
+Esta e a medicao que prova o criterio do ML-1B — "sem subtitulo o rosto nao
+sobe" — com mais precisao que a contagem de paginas: um paragrafo vazio a mais
+apareceria aqui mesmo sem virar pagina.
+
+**3. Ponta a ponta, no vol. 3, o maior:** PDF pelo conversor Word, **160
+paginas**, igual a revisao 4 da obra, com o sumario paginado na pagina 2. O
+caminho do DOCX na copia tinha 174 caracteres, abaixo do limite, e a guarda nao
+disparou — como tinha de ser.
+
+**4. `bookfw validate` OK** nos tres volumes, com o codigo novo.
+
 **Acceptance criteria:**
-- [ ] manuscrito dos tres com o mesmo hash de antes, descontado o fim de linha
-- [ ] DOCX e PDF com o mesmo nome e o mesmo numero de paginas
-- [ ] `validate` OK nos tres
-- [ ] nenhum commit na obra
+- [x] manuscrito dos tres com o mesmo hash de antes, descontado o fim de linha
+- [x] o rosto nao cresceu: contagem de paragrafos identica nos tres
+- [x] `validate` OK nos tres
+- [x] nenhum commit na obra — e nenhum arquivo escrito nela
+- [x] ~~DOCX e PDF com o mesmo nome~~ — **criterio corrigido**: o nome mudou, e
+      nao por este roadmap. A DEC da capa, do mesmo dia, poe o subtitulo dentro
+      do `titulo`, entao o nome legitimamente difere. O que se conferiu foi que
+      o **formato** nao ganhou segmento: nenhum ` — ` a mais veio do codigo novo.
 
 **Wave gates:**
 ```bash
