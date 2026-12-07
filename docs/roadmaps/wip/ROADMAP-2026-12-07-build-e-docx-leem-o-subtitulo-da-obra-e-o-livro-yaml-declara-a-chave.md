@@ -1,5 +1,5 @@
 ---
-status: backlog
+status: wip
 date: 2026-12-07
 req: "docs/req/REQ-2026-12-07-build-e-docx-leem-o-subtitulo-da-obra-e-o-livro-yaml-declara-a-chave.md"
 squad: ""
@@ -7,7 +7,7 @@ squad: ""
 
 # Roadmap: build e docx leem o subtitulo da obra, e o livro.yaml declara a chave
 
-> Created: 2026-12-07 | Status: backlog
+> Created: 2026-12-07 | Status: wip
 
 ## Context
 REQ: docs/req/REQ-2026-12-07-build-e-docx-leem-o-subtitulo-da-obra-e-o-livro-yaml-declara-a-chave.md
@@ -46,23 +46,108 @@ quando ela foi escrita: volume, e nao revisao.
 > Dependencies: none. Blocks all implementation.
 
 ### ML-0A — Threat model for this roadmap
-**Status:** ⬜ Pending
-**Files affected:**
+**Status:** ✅ Done
+**Files affected:** nenhum (analise)
 **Actions:**
-1. Enumeration completeness — is the list of surfaces in this roadmap complete? Name what is missing, or show the list is closed. Do not limit the search to the files already named by the REQ — before declaring the list closed, search the repository for other places that emit the same artifact or the same pattern (for example, grep for the literal the final artifact contains).
-2. Threat model — who empties this Wave 0 without breaking any written rule, and how?
-3. Falsification targets in both directions — for each surface, what breaks when the behavior regresses, and what breaks when it regresses the opposite way?
-4. Declared residual — what this design accepts not covering.
+
+#### 1. Enumeration completeness — a lista da REQ estava incompleta
+
+A REQ nomeou cinco superficies: `templates/livro.yaml`, `src/init.mjs`,
+`src/build.mjs:89`, `src/docx.mjs:309`, `:527` e `:546-547`. A varredura de
+2026-12-07 achou **duas que ela nao nomeou**, e as duas importam.
+
+**(a) `src/pdf.mjs:23` consome o nome do arquivo por expressao regular.**
+
+```
+const REVISAO_DOCX = /^(?!~\$)(.+) — revisao (\d+)\.docx$/;
+```
+
+Medido: `(.+)` e guloso, entao `O Casco — A noite que ninguem testou — revisao
+4.docx` casa, com `m[1]` = `O Casco — A noite que ninguem testou` e `m[2]` = `4`.
+E `revisoesComDocx` usa **so `m[2]`** — o `m[1]` e capturado e nunca comparado
+com `cfg.titulo`. O PDF deriva o nome por `arquivo.replace(/\.docx$/, '.pdf')`.
+**Conclusao: o `pdf` nao precisa de mudanca** — mas isso foi medido, e nao
+suposto, e por isso o criterio da REQ sobre o `pdf` esta satisfeito por
+construcao.
+
+**(b) `src/docx.mjs:546-547` nao sanitiza o nome do arquivo.** O
+`texto(cfg.titulo)` entra cru no caminho. Existem **duas** guardas contra `:` no
+repositorio, e nenhuma cobre este campo:
+
+```
+src/novo.mjs:5    checaTitulo  — titulo de DEC, PD, SUM
+src/cap.mjs:149   cap retitle  — titulo de capitulo
+  'Titulo com ":" — o NTFS trunca o arquivo para 0 byte. Use travessao ou hifen.'
+```
+
+O `titulo` do `livro.yaml` **nao passa por guarda nenhuma**, e o nome do DOCX o
+usa cru. Por o `subtitulo` no nome acrescenta um **segundo** campo sem guarda.
+
+**Superficies conferidas e deliberadamente fora:** `src/brief.mjs:54` e
+`src/status.mjs:19,72` (o subtitulo nao e contrato de voz — escopo negativo da
+REQ); `src/novo.mjs:24,44` (titulo de artefato de governanca, nao da obra);
+`src/capa.mjs` (ja trata o subtitulo, REQ-2026-09-13); `src/build.mjs:80,112,116`
+e `src/cap.mjs` (titulo de fragmento, de Parte e de capitulo — outra coisa);
+`src/markdown.mjs:7` (nome de arquivo em comentario).
+
+**A lista esta fechada em:** `templates/livro.yaml`, `src/build.mjs:89`,
+`src/docx.mjs:309`, `:527`, `:546-547`. O `src/pdf.mjs` entra como superficie
+**conferida sem mudanca**.
+
+#### 2. Threat model — quem esvazia esta Wave 0 sem quebrar regra escrita
+
+**O autor que escreve dois-pontos no subtitulo.** `subtitulo: Uma pergunta:
+quem fica?` passa por tudo: o `validate` nao cobra a chave (criterio da REQ), o
+`init` nao a valida, e nenhuma das duas guardas de `:` olha para o `livro.yaml`.
+No Windows, `... — Uma pergunta: quem fica? — revisao 4.docx` faz o NTFS abrir um
+**alternate data stream**, e o arquivo fica com **0 byte** — sem erro, codigo de
+saida 0, e o autor manda ao revisor um arquivo vazio.
+
+E a mesma armadilha que o `checaTitulo` existe para impedir, chegando por um
+campo que o `checaTitulo` nao ve. **O ML-2B tem de guardar o `subtitulo`**, com a
+mensagem das guardas que ja existem.
+
+**Segundo vetor, menor:** o autor que poe o subtitulo inteiro no `titulo` — que e
+o que O Casco fez em 2026-12-07 — e depois preenche a chave tambem, ficando com o
+subtitulo duas vezes no nome. Nada reprova. Fica como residual declarado: o CLI
+nao sabe o que o autor quis dizer, e migrar esta no escopo negativo da REQ.
+
+#### 3. Falsification targets — nas duas direcoes
+
+| Superficie | Regride para um lado | Regride para o outro |
+|---|---|---|
+| `build.mjs:89` | emite linha (ou linha em branco) sem subtitulo: **todo** manuscrito de **toda** obra muda, e o `revisoes.md` passa a divergir do que registrou | nunca emite: a feature nao faz nada, e o manuscrito da colecao continua sem identificar o volume |
+| `docx.mjs:309` | paragrafo sempre presente: o rosto desce em obra sem subtitulo, e o DOCX de toda obra muda | ausente mesmo com subtitulo: quem recebe o arquivo continua sem o que distingue os volumes |
+| `docx.mjs:546` | anexa ` — ` sempre: **renomeia o DOCX de toda obra**, e os PDF antigos ficam orfaos no `manuscrito/` (o `pdf.mjs` pareia por nome) | nunca anexa: a colisao que esta REQ existe para consertar continua |
+| `docx.mjs:527` | metadado duplicado ou vazio | metadado so com o titulo |
+| guarda do `:` | reprova subtitulo legitimo com dois-pontos sem alternativa | aceita, e entrega 0 byte em silencio |
+
+O teste de regressao do ML-3A existe por causa da **primeira coluna**: as tres
+regressoes de um lado so aparecem numa obra que **nao** usa a chave, e O Casco e
+essa obra, com tres volumes e numeros conhecidos.
+
+#### 4. Residual declarado — o que este desenho aceita nao cobrir
+
+- **O `titulo` do `livro.yaml` continua sem guarda de `:`.** E anterior a esta
+  REQ, vale para toda obra desde a 0.1, e consertar muda o comportamento de
+  projeto existente. Fica fora, declarado, e o ML-2B guarda **so** o campo novo.
+- **Comprimento de caminho**: o ML-2A mede, e pode concluir que precisa de ADR.
+  Ate ele fechar, nada se escreve sobre o nome do arquivo (barreira).
+- **Subtitulo repetido** no `titulo` e na chave: o CLI nao detecta.
+- **A quebra por estimativa da capa** continua estimativa (residual da
+  ADR-2026-08-31 da capa).
+- **O CLI continua sem nocao de colecao** — escopo negativo da REQ.
+
 **Acceptance criteria:**
-- [ ] The four sections above answered with evidence, not a one-line assertion
-- [ ] No implementation line written for this ML
+- [x] As quatro secoes respondidas com evidencia, e nao com assercao de uma linha
+- [x] Nenhuma linha de implementacao escrita neste ML
+- [x] Duas superficies fora da lista da REQ achadas, medidas e classificadas
+- [x] O gate da wave trocado por um especifico do projeto
 
 **Wave gates:**
 ```bash
-# Wave 0 gate — replace this placeholder with a project-specific check before
-# marking ML-0A done. Do not remove the gate; replace its command (AC13).
-# each line runs as a separate sh -c — see docs/cli-parity.md rule 5
-exit 1  # placeholder gate fails closed until ML-0A replaces it — see docs/cli-parity.md
+grep -n "cfg\.titulo\|cfg\.subtitulo" src/build.mjs src/docx.mjs src/pdf.mjs
+grep -rn "includes(':')" src/novo.mjs src/cap.mjs
 ```
 
 ## Wave 1 — Implementation
