@@ -2038,6 +2038,87 @@ function comAmostra(p, repeticoes = 40) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// ML-1A — o romano do divisor de Parte por conversao, e nao por tabela de dez.
+// Antes disto, `| XI — ... |` casava na expressao regular e morria na busca:
+// obra com mais de dez Partes perdia o divisor da decima primeira em diante, em
+// silencio. Medido em O Casco: doze Partes, dez divisores.
+{
+  const NL4 = String.fromCharCode(10);
+  const comPd = (p, linhas) => {
+    const pd = join(p.dir, 'docs', 'plano-diretor');
+    const arqPd = join(pd, readdirSync(pd).find((f) => f.endsWith('.md')));
+    writeFileSync(arqPd, readFileSync(arqPd, 'utf8') + NL4
+      + ['', '## Estrutura', '', '| Parte | Capitulos | Funcao |', '|---|---|---|']
+        .concat(linhas).concat(['']).join(NL4), 'utf8');
+  };
+  const capitulo = (p, titulo, ato) => {
+    p.rodar('cap', 'new', titulo);
+    const arq = readdirSync(join(p.dir, 'capitulos', 'backlog')).find((f) => f.endsWith('.md'));
+    const cam = join(p.dir, 'capitulos', 'backlog', arq);
+    writeFileSync(cam, readFileSync(cam, 'utf8').replace(/^ato:.*$/m, 'ato: ' + ato)
+      + NL4 + NL4 + 'Prosa deste capitulo.' + NL4, 'utf8');
+    p.rodar('cap', 'move', arq, 'revisao');
+  };
+  const manuscrito = (p) => {
+    const f = readdirSync(join(p.dir, 'manuscrito')).find((x) => x.endsWith('.md'));
+    return f ? readFileSync(join(p.dir, 'manuscrito', f), 'utf8') : '';
+  };
+  const ROMANOS12 = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+
+  // Doze Partes: o caso de O Casco.
+  const p = projeto('Obra Com Doze Partes');
+  comPd(p, ROMANOS12.map((r, i) => '| ' + r + ' — Parte numero ' + (i + 1) + ' | 0' + (i + 1) + ' | funcao |'));
+  for (let i = 1; i <= 12; i += 1) capitulo(p, 'Cap ' + i, i);
+  const b = p.rodar('build');
+  const t12 = manuscrito(p);
+  ok('doze Partes dao doze divisores', b.saida.includes('12 divisor(es) de Parte'));
+  ok('as Partes XI e XII saem com o rotulo certo',
+    t12.includes('## Parte XI — Parte numero 11') && t12.includes('## Parte XII — Parte numero 12'));
+  ok('e o build nao avisa de ato fora da tabela', !b.saida.includes('nao esta na tabela Estrutura'));
+
+  // Palavra do portugues feita de letras romanas: continua titulo.
+  const q = projeto('Obra Com Palavra Romana');
+  comPd(q, ['| CID — algo | 01 | funcao |', '| MIL — outro | 02 | funcao |']);
+  capitulo(q, 'Um', 1);
+  capitulo(q, 'Dois', 2);
+  const bq = q.rodar('build');
+  const tq = manuscrito(q);
+  ok('CID e MIL nao sao lidos como numero de Parte',
+    tq.includes('## Parte I — CID — algo') && tq.includes('## Parte II — MIL — outro'));
+  ok('a celula inteira fica no titulo, e nao meia celula',
+    !tq.includes('## Parte CID') && bq.saida.includes('2 divisor(es) de Parte'));
+
+  // Romano nao canonico: tambem titulo.
+  const r = projeto('Obra Com Romano Torto');
+  comPd(r, ['| IIII — quatro errado | 01 | funcao |', '| VV — dez errado | 02 | funcao |']);
+  capitulo(r, 'Um', 1);
+  capitulo(r, 'Dois', 2);
+  r.rodar('build');
+  const tr = manuscrito(r);
+  ok('IIII e VV nao sao romano, e a celula fica inteira no titulo',
+    tr.includes('## Parte I — IIII — quatro errado') && tr.includes('## Parte II — VV — dez errado'));
+
+  // A regra da ordem, sem romano em nenhuma linha, nao regride.
+  const s = projeto('Obra Sem Romano');
+  comPd(s, ['| O comeco | 01 | funcao |', '| O meio | 02 | funcao |', '| O fim | 03 | funcao |']);
+  capitulo(s, 'Um', 1);
+  capitulo(s, 'Dois', 2);
+  capitulo(s, 'Tres', 3);
+  const bs = s.rodar('build');
+  ok('sem romano em nenhuma linha, a ordem continua valendo',
+    bs.saida.includes('3 divisor(es) de Parte') && manuscrito(s).includes('## Parte III — O fim'));
+
+  // Quatro Partes: o caso de antes desta REQ, sem diferenca.
+  const u = projeto('Obra Com Quatro Partes');
+  comPd(u, ['| I — Um | 01 | funcao |', '| II — Dois | 02 | funcao |',
+    '| III — Tres | 03 | funcao |', '| IV — Quatro | 04 | funcao |']);
+  for (let i = 1; i <= 4; i += 1) capitulo(u, 'Cap ' + i, i);
+  ok('obra de quatro Partes sai como antes',
+    u.rodar('build').saida.includes('4 divisor(es) de Parte')
+    && manuscrito(u).includes('## Parte IV — Quatro'));
+}
+
 for (const d of descartar) rmSync(d, { recursive: true, force: true });
 console.log(falhas ? `\n${falhas} falha(s).` : '\nOK.');
 process.exit(falhas ? 1 : 0);
