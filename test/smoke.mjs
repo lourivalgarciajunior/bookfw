@@ -827,7 +827,11 @@ function preenchePd(dir, extra = '') {
   const yaml = join(p.dir, 'livro.yaml');
   const base = readFileSync(yaml, 'utf8');
   const SUB = 'o que Maria, José, Pedro, Paulo e outros fizeram quando a vida apertou';
-  const comSub = (s) => writeFileSync(yaml, base.replace(/^titulo: .*$/m, (l) => `${l}\nsubtitulo: ${s}`), 'utf8');
+  // A chave ja vem declarada e vazia pelo template (REQ-2026-12-07): aqui se
+  // TROCA o valor, e nao se insere uma segunda linha. Inserir duplicava a
+  // chave, e medido em 2026-12-07 o parser do bookfw fica com a ULTIMA — que
+  // era a vazia do template, e apagava o subtitulo do teste.
+  const comSub = (s) => writeFileSync(yaml, base.replace(/^subtitulo:.*$/m, `subtitulo: ${s}`), 'utf8');
   const ler = (f) => readFileSync(join(p.dir, 'capa', `ninguem-nasce-santo-${f}.svg`), 'utf8');
   const textos = (svg) => [...svg.matchAll(/<text x="([\d.]+)" y="([\d.]+)"[^>]*font-size="(\d+)"[^>]*>([^<]*)<\/text>/g)]
     .map((m) => ({ x: Number(m[1]), y: Number(m[2]), corpo: Number(m[3]), texto: m[4] }));
@@ -1861,6 +1865,176 @@ function comAmostra(p, repeticoes = 40) {
     const nomeQ = readdirSync(join(q.dir, 'manuscrito')).find((f) => f.endsWith('.docx'));
     const xmlQ = await (await Zip.loadAsync(readFileSync(join(q.dir, 'manuscrito', nomeQ)))).file('word/document.xml').async('string');
     ok('obra sem tabela de Partes diz "ato"', xmlQ.includes('>capítulo 01  ·  ato 1<') && !xmlQ.includes('parte I'));
+  }
+}
+
+// ---------------------------------------------------------------------------
+// O subtitulo da obra (REQ-2026-12-07): a chave vive no livro.yaml, e o build
+// a emite sob o titulo. Obra sem a chave tem de sair byte a byte como antes.
+{
+  // O nome do projeto NAO contem a palavra "subtitulo" de proposito: o validate
+  // ecoa o titulo da obra, e a assercao do fim procura essa palavra na saida.
+  const p = projeto('Obra Com Chave Nova');
+  const yaml = join(p.dir, 'livro.yaml');
+
+  ok('init declara a chave subtitulo no livro.yaml',
+    /^subtitulo:/m.test(readFileSync(yaml, 'utf8')));
+
+  p.rodar('cap', 'new', 'Um Capitulo');
+  const arq = readdirSync(join(p.dir, 'capitulos', 'backlog')).find((f) => f.endsWith('.md'));
+  const cam = join(p.dir, 'capitulos', 'backlog', arq);
+  const NL = String.fromCharCode(10);
+  writeFileSync(cam, readFileSync(cam, 'utf8') + NL + NL + 'Uma frase de prosa para o manuscrito ter corpo.' + NL, 'utf8');
+  p.rodar('cap', 'move', arq, 'revisao');
+
+  // Com a chave vazia, que e como o init a deixa.
+  p.rodar('build');
+  const ms = () => readdirSync(join(p.dir, 'manuscrito')).find((f) => f.endsWith('.md'));
+  const semSub = readFileSync(join(p.dir, 'manuscrito', ms()));
+
+  // Com valor.
+  writeFileSync(yaml, readFileSync(yaml, 'utf8').replace(/^subtitulo:.*$/m, 'subtitulo: o que ninguem testou'), 'utf8');
+  const b = p.rodar('build');
+  const comSub = readFileSync(join(p.dir, 'manuscrito', ms()), 'utf8');
+
+  ok('build emite o subtitulo sob o titulo', b.codigo === 0 && comSub.includes('_o que ninguem testou_'));
+  ok('o subtitulo vem depois do H1 e antes do autor',
+    comSub.indexOf('# Obra Com Chave Nova') < comSub.indexOf('_o que ninguem testou_'));
+  ok('a chave vazia nao emite linha nenhuma',
+    Buffer.compare(semSub, Buffer.from(comSub.replace('_o que ninguem testou_' + NL + NL, ''), 'utf8')) === 0);
+
+  // Chave removida do arquivo: identico a chave vazia.
+  writeFileSync(yaml, readFileSync(yaml, 'utf8').replace(/^subtitulo:.*\r?\n/m, ''), 'utf8');
+  p.rodar('build');
+  ok('chave ausente e chave vazia produzem o mesmo manuscrito',
+    Buffer.compare(semSub, readFileSync(join(p.dir, 'manuscrito', ms()))) === 0);
+
+  // So de espaco em branco conta como vazio.
+  writeFileSync(yaml, readFileSync(yaml, 'utf8').replace(/^titulo:/m, 'subtitulo: "   "' + NL + 'titulo:'), 'utf8');
+  p.rodar('build');
+  ok('subtitulo so com espaco conta como vazio',
+    Buffer.compare(semSub, readFileSync(join(p.dir, 'manuscrito', ms()))) === 0);
+
+  // O gate deste projeto descartavel reprova por contrato de cena vazio e por
+  // prosa de uma palavra — medido em 2026-12-07, e sem relacao com a chave.
+  // O que esta REQ promete e que ele nao passe a COBRAR o subtitulo.
+  ok('validate nao passa a cobrar o subtitulo',
+    !/subtitulo/i.test(p.rodar('validate').saida));
+}
+
+// ---------------------------------------------------------------------------
+// ML-1B — o rosto e o metadado do DOCX levam o subtitulo. Corpo proprio: 28,
+// entre os 52 do titulo e os 24 do autor, e distinto dos 20 em italico cinza
+// do genero. Sem subtitulo nao sai paragrafo nenhum.
+{
+  let Zip = null;
+  try { await import('docx'); Zip = (await import('jszip')).default; } catch { /* ausente */ }
+
+  if (!Zip) {
+    console.log('  PULADO  subtitulo no rosto do DOCX — pacote `docx` ausente');
+  } else {
+    const NL2 = String.fromCharCode(10);
+    const p = projeto('Rosto Com Subtitulo');
+    const yaml = join(p.dir, 'livro.yaml');
+    p.rodar('cap', 'new', 'Cap');
+    const arq = readdirSync(join(p.dir, 'capitulos', 'backlog')).find((f) => f.endsWith('.md'));
+    const cam = join(p.dir, 'capitulos', 'backlog', arq);
+    writeFileSync(cam, readFileSync(cam, 'utf8') + NL2 + NL2 + 'Prosa.' + NL2, 'utf8');
+    p.rodar('cap', 'move', arq, 'revisao');
+
+    // Sem subtitulo: o rosto de hoje, para comparar.
+    p.rodar('docx');
+    const nomeSem = readdirSync(join(p.dir, 'manuscrito')).find((f) => f.endsWith('.docx'));
+    const bytesSem = readFileSync(join(p.dir, 'manuscrito', nomeSem));
+    const xmlSem = await (await Zip.loadAsync(bytesSem)).file('word/document.xml').async('string');
+
+    // Com subtitulo.
+    writeFileSync(yaml, readFileSync(yaml, 'utf8').replace(/^subtitulo:.*$/m, 'subtitulo: o preco do casco'), 'utf8');
+    p.rodar('docx');
+    const nomeCom = readdirSync(join(p.dir, 'manuscrito')).find((f) => f.endsWith('.docx'));
+    const z = await Zip.loadAsync(readFileSync(join(p.dir, 'manuscrito', nomeCom)));
+    const xml = await z.file('word/document.xml').async('string');
+    const core = await z.file('docProps/core.xml').async('string');
+
+    ok('o subtitulo sai no rosto do DOCX', xml.includes('>o preco do casco<'));
+    // A ordem do rosto: titulo em caixa alta, subtitulo, genero (vazio quando
+    // e o "a definir" de fabrica) e autor. O autor de um projeto() tambem e
+    // "a definir", e e ele que aparece como texto — serve de baliza do fim.
+    const iTit = xml.indexOf('ROSTO COM SUBTITULO');
+    const iSub = xml.indexOf('>o preco do casco<');
+    const iAut = xml.indexOf('>a definir<');
+    ok('o subtitulo vem depois do titulo e antes do autor',
+      iTit >= 0 && iSub > iTit && iAut > iSub);
+    ok('o subtitulo tem corpo proprio, nem o do titulo nem o do genero',
+      /w:sz w:val="28"/.test(xml.slice(xml.indexOf('>o preco do casco<') - 400, xml.indexOf('>o preco do casco<'))));
+    ok('o metadado title carrega titulo e subtitulo',
+      core.includes('Rosto Com Subtitulo — o preco do casco'));
+    ok('sem subtitulo o rosto nao tem o paragrafo', !xmlSem.includes('>o preco do casco<'));
+  }
+}
+
+// ---------------------------------------------------------------------------
+// ML-2B — o nome do arquivo carrega o subtitulo, fechando no eixo VOLUME o que a
+// ADR-2026-09-05 fechou no eixo revisao; e recusa o nome que o Windows nao
+// honra, pela ADR-2026-12-07.
+{
+  let temDocx2 = true;
+  try { await import('docx'); } catch { temDocx2 = false; }
+  if (!temDocx2) {
+    console.log('  PULADO  nome do arquivo com subtitulo — pacote `docx` ausente');
+  } else {
+    const NL3 = String.fromCharCode(10);
+    const comProsa = (p) => {
+      p.rodar('cap', 'new', 'Cap');
+      const a = readdirSync(join(p.dir, 'capitulos', 'backlog')).find((f) => f.endsWith('.md'));
+      const cp = join(p.dir, 'capitulos', 'backlog', a);
+      writeFileSync(cp, readFileSync(cp, 'utf8') + NL3 + NL3 + 'Prosa.' + NL3, 'utf8');
+      p.rodar('cap', 'move', a, 'revisao');
+    };
+    const docxDe = (p) => readdirSync(join(p.dir, 'manuscrito')).filter((f) => f.endsWith('.docx'));
+    const setSub = (p, s) => {
+      const y = join(p.dir, 'livro.yaml');
+      writeFileSync(y, readFileSync(y, 'utf8').replace(/^subtitulo:.*$/m, 'subtitulo: ' + s), 'utf8');
+    };
+
+    // Sem subtitulo: o nome de hoje, nas duas formas.
+    const s = projeto('O Casco');
+    comProsa(s);
+    s.rodar('docx');
+    ok('sem subtitulo e sem revisao, o nome de hoje',
+      docxDe(s).includes('O Casco — versao de leitura.docx'));
+    s.rodar('revisao', 'a primeira');
+    s.rodar('docx');
+    ok('sem subtitulo e com revisao, o nome de hoje',
+      docxDe(s).includes('O Casco — revisao 1.docx'));
+
+    // Dois volumes com o MESMO titulo e subtitulos diferentes: e o caso de
+    // O Casco, e o motivo desta REQ existir.
+    const v1 = projeto('O Casco'); comProsa(v1); setSub(v1, 'A noite que ninguem testou');
+    const v2 = projeto('O Casco'); comProsa(v2); setSub(v2, 'Ate quando se fica');
+    v1.rodar('revisao', 'a quarta'); v2.rodar('revisao', 'a quarta');
+    v1.rodar('docx'); v2.rodar('docx');
+    const n1 = docxDe(v1); const n2 = docxDe(v2);
+    ok('o nome carrega o subtitulo',
+      n1.some((f) => f.includes('A noite que ninguem testou'))
+      && n2.some((f) => f.includes('Ate quando se fica')));
+    ok('dois volumes com o mesmo titulo nao repetem nome', !n1.some((f) => n2.includes(f)));
+
+    // O dois-pontos: recusa, em vez de 0 byte em silencio.
+    const d = projeto('Obra Com Dois Pontos'); comProsa(d);
+    setSub(d, '"uma pergunta: quem fica"');
+    const rd = d.rodar('docx');
+    ok('subtitulo com ":" e recusado, e a mensagem diz por que',
+      rd.codigo !== 0 && rd.saida.includes('alternate data stream'));
+
+    // Caminho longo: recusa com o numero medido, porque o Node escreveria e o
+    // Word nao abriria.
+    const L = projeto('Obra De Caminho Longo'); comProsa(L);
+    setSub(L, 'a'.repeat(240));
+    const rl = L.rodar('docx');
+    ok('caminho acima do limite e recusado com o numero medido',
+      rl.codigo !== 0 && /\d{3} caracteres/.test(rl.saida));
+    ok('a recusa do caminho longo diz o que fazer', rl.saida.includes('Encurte'));
   }
 }
 
