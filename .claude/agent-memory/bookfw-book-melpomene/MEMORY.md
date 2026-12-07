@@ -1,1 +1,2 @@
 - [Revisao paralela](feedback_revisao_paralela.md) — leitura com varias Musas: nao editar; R<n>-melpomene.md, ou so o relatorio final se o chamador mandar SOMENTE LEITURA
+- [O Casco, contagem de palavras](project_o_casco_contagem_de_palavras.md) — 3 medidas (com cena / sem cena / sem terminal); alvo de 40 mil do vol. 1 nao fecha

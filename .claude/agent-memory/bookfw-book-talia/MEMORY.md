@@ -1,1 +1,1 @@
-- [Verde não é prova — vozes](verde-nao-e-prova-vozes.md) — fichas com Voz vazia (Lia, Márcia, Rodrigo, Cida); idioleto no style-card; tiques de rubrica achados
+- [O Casco (ex-Verde não é prova) — vozes](verde-nao-e-prova-vozes.md) — Voz vazia em fichas (Márcio incluso); resíduo da Márcia; tiques de rubrica achados
