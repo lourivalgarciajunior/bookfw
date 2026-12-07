@@ -1,5 +1,5 @@
 ---
-status: wip
+status: done
 date: 2026-12-07
 req: "docs/req/REQ-2026-12-07-build-e-docx-leem-o-subtitulo-da-obra-e-o-livro-yaml-declara-a-chave.md"
 squad: ""
@@ -7,7 +7,7 @@ squad: ""
 
 # Roadmap: build e docx leem o subtitulo da obra, e o livro.yaml declara a chave
 
-> Created: 2026-12-07 | Status: wip
+> Created: 2026-12-07 | Status: done
 
 ## Context
 REQ: docs/req/REQ-2026-12-07-build-e-docx-leem-o-subtitulo-da-obra-e-o-livro-yaml-declara-a-chave.md

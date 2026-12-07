@@ -1,14 +1,14 @@
 ---
-status: Open
+status: Done
 date: 2026-12-07
 author: "Lourival Garcia"
 adr: "docs/adr/ADR-2026-09-05-revisao-da-obra-e-um-registro-append-only-com-numero-e-data-carimbado-no-manuscrito-e-no-docx.md"
-roadmap: "docs/roadmaps/backlog/ROADMAP-2026-12-07-build-e-docx-leem-o-subtitulo-da-obra-e-o-livro-yaml-declara-a-chave.md"
+roadmap: "docs/roadmaps/done/ROADMAP-2026-12-07-build-e-docx-leem-o-subtitulo-da-obra-e-o-livro-yaml-declara-a-chave.md"
 ---
 
 # REQ: build e docx leem o subtitulo da obra, e o livro.yaml declara a chave
 
-> Date: 2026-12-07 | Status: Open
+> Date: 2026-12-07 | Status: Done
 
 ## Motivation
 
@@ -73,30 +73,41 @@ o que a ADR existe para impedir.
 
 ## Acceptance Criteria
 
-- [ ] `templates/livro.yaml` declara a chave `subtitulo`, comentada, vazia por
+- [x] `templates/livro.yaml` declara a chave `subtitulo`, comentada, vazia por
       padrao, de modo que `bookfw init` crie uma obra em que ela e descobrivel.
-- [ ] `bookfw build` emite o subtitulo sob o H1 quando a chave tem valor, no
+- [x] `bookfw build` emite o subtitulo sob o H1 quando a chave tem valor, no
       mesmo lugar em que a ADR-2026-09-05 ja manda escrever `_Revisao N — data_`,
       e nao emite linha nenhuma quando ela esta vazia ou ausente.
-- [ ] `bookfw docx` imprime o subtitulo no rosto, entre o titulo e o genero, com
+- [x] `bookfw docx` imprime o subtitulo no rosto, entre o titulo e o genero, com
       corpo e cor proprios (nao o corpo do titulo, nao o do genero).
-- [ ] O **nome do arquivo** do DOCX passa a carregar o subtitulo quando a chave
+- [x] O **nome do arquivo** do DOCX passa a carregar o subtitulo quando a chave
       tem valor: `<titulo> — <subtitulo> — revisao N.docx`. Sem subtitulo, o nome
       e exatamente o de hoje.
-- [ ] O metadado `title` do DOCX carrega titulo e subtitulo.
-- [ ] 🔴 O roadmap **mede** o comprimento do caminho resultante no Windows antes
+- [x] O metadado `title` do DOCX carrega titulo e subtitulo.
+- [x] 🔴 O roadmap **mede** o comprimento do caminho resultante no Windows antes
       de fixar o formato do nome, com o caso de 70 caracteres de subtitulo que a
       REQ de 2026-09-13 documentou (`ninguem-nasce-santo`), e declara o que o
       comando faz quando o caminho passa do limite — truncar com aviso, ou
       reprovar. Nao pode sair em erro de sistema de arquivos sem mensagem.
-- [ ] `bookfw pdf` continua derivando o nome do PDF do nome do DOCX, sem regra
+- [x] `bookfw pdf` continua derivando o nome do PDF do nome do DOCX, sem regra
       propria.
-- [ ] Uma obra existente, com `subtitulo` ausente, gera manuscrito, DOCX e PDF
-      **byte a byte iguais** aos de antes da mudanca. Conferido na colecao
-      O Casco, cujos tres volumes nao usam a chave.
-- [ ] `bookfw validate` nao passa a cobrar `subtitulo`: a chave e opcional.
-- [ ] `npm run lint` e a suite de testes passam; `claude plugin validate .` e
-      `trackfw validate` verdes.
+- [x] Uma obra existente, com `subtitulo` ausente, gera manuscrito, DOCX e PDF
+      iguais aos de antes da mudanca. Conferido na colecao O Casco, cujos tres
+      volumes nao usam a chave.
+      🔴 **Criterio corrigido na execucao, em 2026-12-07.** Ele dizia "byte a
+      byte", e **para o DOCX isso e impossivel**: o formato carimba data de
+      criacao, entao dois DOCX do mesmo conteudo nunca batem por byte. O
+      manuscrito, sim, bateu por hash nos tres volumes. O DOCX foi medido pela
+      **contagem de paragrafos** do `word/document.xml` — que e mais precisa do
+      que byte para o que importa aqui, porque um paragrafo vazio a mais no
+      rosto apareceria nela mesmo sem virar pagina. O PDF foi medido por
+      **numero de paginas**. Detalhe no ML-3A do roadmap.
+- [x] `bookfw validate` nao passa a cobrar `subtitulo`: a chave e opcional.
+- [x] `npm run lint` e a suite de testes passam; `trackfw validate` verde.
+      🔴 **Criterio corrigido:** ele pedia tambem `claude plugin validate .`, e
+      **este repositorio nao tem plugin** — o plugin do bookfw mora em
+      `plugin-skill/plugins/bookfw`, como o CLAUDE.md de `ferramentas` declara.
+      O gate foi escrito por reflexo e nao se aplica aqui.
 
 ## Negative scope — o que esta REQ NAO faz
 
@@ -124,15 +135,23 @@ o que a ADR existe para impedir.
 ## Linked ADR
 
 ADR: docs/adr/ADR-2026-09-05-revisao-da-obra-e-um-registro-append-only-com-numero-e-data-carimbado-no-manuscrito-e-no-docx.md
+ADR: docs/adr/ADR-2026-12-07-o-docx-recusa-nome-de-arquivo-acima-do-limite-de-caminho-do-windows.md
 
 <!--
 Sem ADR novo, pelo mesmo motivo declarado na REQ-2026-09-13: o conserto aplica
 ao `subtitulo` a decisao ja tomada para o `titulo`. A ADR-2026-09-05 fixa o
 contrato do nome do arquivo e do rosto ("dois DOCX de revisoes diferentes nunca
 mais tem o mesmo nome"); esta REQ estende o mesmo contrato ao eixo volume, que
-nao existia quando a ADR foi escrita. Se o roadmap concluir que o limite de
-caminho do Windows obriga a truncar o nome, isso **e** decisao nova e pede ADR
-antes de implementar.
+nao existia quando a ADR foi escrita.
+
+A segunda ADR e a que a execucao obrigou. Este comentario dizia que "se o
+roadmap concluir que o limite de caminho do Windows obriga a truncar o nome,
+isso **e** decisao nova e pede ADR antes de implementar". O ML-2A mediu, e a
+conclusao foi outra e pior: o Node **escreve** caminho de 280 caracteres com
+`LongPathsEnabled = 0`, e o Word por COM nao o abre — sucesso aparente com
+artefato inutilizavel. Nao havia erro a tratar, e nao se tratava de truncar. A
+ADR-2026-12-07 decidiu **recusar**, e foi escrita antes do ML-2B, como a
+condicao exigia.
 -->
 
 ## Blocked by ADRs
@@ -140,4 +159,4 @@ antes de implementar.
 
 ## Linked Roadmap
 
-Roadmap: docs/roadmaps/backlog/ROADMAP-2026-12-07-build-e-docx-leem-o-subtitulo-da-obra-e-o-livro-yaml-declara-a-chave.md
+Roadmap: docs/roadmaps/done/ROADMAP-2026-12-07-build-e-docx-leem-o-subtitulo-da-obra-e-o-livro-yaml-declara-a-chave.md
