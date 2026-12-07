@@ -220,25 +220,57 @@ npm run check
 > tambem mexe: sequencial por arquivo compartilhado, e por isso a barreira.
 
 ### ML-2A — medir o caminho no Windows, e decidir
-**Status:** ⬜ Pending
-**Files affected:** nenhum (medicao); eventualmente `docs/adr/`
-**Actions:**
-1. Medir o comprimento do caminho completo com o formato
-   `<titulo> — <subtitulo> — revisao N.docx`, no caso de 70 caracteres de
-   subtitulo que a REQ-2026-09-13 documentou (`ninguem-nasce-santo`:
-   "o que Maria, Jose, Pedro, Paulo e outros fizeram quando a vida apertou"),
-   dentro de um caminho de projeto realista — incluir o caso de colecao,
-   `<raiz>/volumes/3/manuscrito/`.
-2. Medir o que o Windows faz de fato quando passa de 260 caracteres sem
-   `LongPathsEnabled`: qual erro, de que camada, e com que mensagem.
-3. Decidir e declarar: truncar com aviso, reprovar com mensagem, ou aceitar o
-   erro do sistema. **Se a escolha for truncar, escrever ADR antes do ML-2B.**
-4. Conferir se o `pdf` herda o problema: ele deriva o nome do DOCX.
+**Status:** ✅ Done
+**Files affected:** `docs/adr/ADR-2026-12-07-o-docx-recusa-nome-de-arquivo-acima-do-limite-de-caminho-do-windows.md`
+**Actions:** executadas em 2026-12-07. A medicao contrariou a REQ nas duas
+direcoes, e por isso virou ADR.
+
+**1. O caso realista nao chega perto do limite.**
+
+| | caracteres |
+|---|---|
+| subtitulo de referencia (`ninguem-nasce-santo`) | 70 |
+| o caminho de hoje, em `o-casco/volumes/3/manuscrito/` | 73 |
+| o mesmo com o subtitulo de 70 | 146 |
+| limite classico | 260 |
+
+Folga de 114 caracteres; a raiz poderia ter ~162 antes de bater.
+
+**2. O limite nao reprova a escrita — a suposicao da REQ estava errada.**
+
+```
+mkdir ok em 171 chars
+alvo: 280 chars (limite classico 260)
+writeFileSync OK — tamanho 1
+```
+
+Com `LongPathsEnabled = 0`. O libuv prefixa o caminho na forma longa e passa
+`MAX_PATH`. **Nao existe o "erro de sistema de arquivos" que a REQ mandou
+tratar**: o comando sai 0.
+
+**3. O arquivo que o Node escreve, o Windows do usuario nao abre.**
+
+```
+PowerShell enxergou: 280 chars
+Get-Content FALHOU: ItemNotFoundException | Nao e possivel localizar o caminho
+```
+
+O `Get-ChildItem -Recurse` lista e o `Get-Content -LiteralPath` nao acha, com
+mensagem que afirma que o caminho nao existe. 🔴 E atinge o proprio bookfw: o
+`pdf.mjs:79` usa, por padrao no Windows, a automacao COM do Word, que e
+consumidor Win32 — DOCX gerado com sucesso pode ser DOCX inconversivel.
+
+**4. Decisao, na ADR-2026-12-07:** o `docx` **recusa** quando o caminho passaria
+de 260, com o numero medido na mensagem. Nao trunca (quebraria o contrato de
+identidade da ADR-2026-09-05) e nao avisa-e-escreve (entregaria arquivo que nao
+abre). Mesma familia do `:`, que o repositorio ja recusa em vez de avisar.
+
 **Acceptance criteria:**
-- [ ] os dois comprimentos medidos estao escritos, com o comando que os mediu
-- [ ] o erro do Windows esta reproduzido e citado, e nao suposto
-- [ ] a decisao esta declarada, com ADR se for truncamento
-- [ ] o caso do `pdf` esta conferido
+- [x] os dois comprimentos medidos estao escritos, com o comando que os mediu
+- [x] o erro do Windows esta reproduzido e citado, e nao suposto — e o achado e
+      que **nao ha erro**, o que e pior
+- [x] a decisao esta declarada, com ADR (`ADR-2026-12-07`)
+- [x] o caso do `pdf` esta conferido: herda, pelo conversor Word por COM
 
 **Wave gates:**
 ```bash
