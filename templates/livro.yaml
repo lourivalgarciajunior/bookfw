@@ -2,6 +2,11 @@
 # Criado por bookfw em {{data}}. O que esta aqui e invariante: mudar exige DEC.
 
 titulo: {{titulo}}
+# O subtitulo da obra. Opcional, e vazio de fabrica porque o `init` nao tem como
+# saber qual e — valor de fabrica aqui mentiria na pagina de rosto, pelo mesmo
+# motivo que o `docx` trata `genero: a definir` como vazio. Quando tem valor,
+# sai sob o titulo no manuscrito, no rosto do DOCX e no nome do arquivo.
+subtitulo:
 slug: {{slug}}
 autor: {{autor}}
 genero: {{genero}}

@@ -87,6 +87,11 @@ export function build(args) {
   const { todos, caps, bloqueados, abaixoDoCorte } = selecao(raiz, minimo);
 
   const saida = [`# ${cfg.titulo}\n`];
+  // O subtitulo sai sob o titulo, e so quando tem valor: chave vazia nao emite
+  // linha nenhuma, nem em branco, porque manuscrito de obra sem subtitulo tem
+  // de continuar byte a byte o de antes desta chave existir.
+  const subtitulo = String(cfg.subtitulo ?? '').trim();
+  if (subtitulo) saida.push(`_${subtitulo}_\n`);
   if (cfg.autor && cfg.autor !== 'a definir') saida.push(`_${cfg.autor}_\n`);
   // O carimbo LE o registro; nunca calcula. Sem revisao registrada o
   // manuscrito sai sem a linha — e o build avisa, porque e assim que duas

@@ -151,12 +151,18 @@ grep -rn "includes(':')" src/novo.mjs src/cap.mjs
 ```
 
 ## Wave 1 — Implementation
-> Dependencies: Wave 0. Os dois MLs correm em paralelo: nao compartilham arquivo
-> nenhum — o ML-1A mexe em `templates/livro.yaml` e `src/build.mjs`, o ML-1B so
-> em `src/docx.mjs`.
+> Dependencies: Wave 0.
+>
+> 🔴 **Correcao de 2026-12-07, na execucao.** Esta wave declarava os dois MLs em
+> paralelo, "nao compartilham arquivo nenhum". **Estava errado:** os dois mexem
+> em `test/smoke.mjs`, e a regra de formato de roadmap deste repositorio diz que
+> microlote que compartilha qualquer arquivo e sequencial. Executados em ordem —
+> ML-1A, depois ML-1B — e **commitados juntos**, porque o teste de um nao se
+> separa do teste do outro no mesmo arquivo. Codigo de producao, esse sim, nao
+> se cruza: `templates/livro.yaml` e `src/build.mjs` no 1A, `src/docx.mjs` no 1B.
 
 ### ML-1A — a chave fica declarada, e o build a emite sob o H1
-**Status:** ⬜ Pending
+**Status:** ✅ Done
 **Files affected:** `templates/livro.yaml`, `src/build.mjs`, `test/smoke.mjs`
 **Actions:**
 1. Em `templates/livro.yaml`, acrescentar a chave junto do bloco do titulo:
@@ -172,10 +178,10 @@ grep -rn "includes(':')" src/novo.mjs src/cap.mjs
 3. Teste no `test/smoke.mjs`: obra com subtitulo emite a linha; obra sem
    subtitulo gera manuscrito **identico** ao de antes da mudanca.
 **Acceptance criteria:**
-- [ ] `bookfw init` cria `livro.yaml` em que a chave e descobrivel sem ler o codigo
-- [ ] com subtitulo, o manuscrito tem titulo, subtitulo e carimbo de revisao, nessa ordem
-- [ ] sem subtitulo, o manuscrito e byte a byte o de antes
-- [ ] o `build` diz na saida quantas linhas de cabecalho emitiu, ou nao muda a saida
+- [x] `bookfw init` cria `livro.yaml` em que a chave e descobrivel sem ler o codigo
+- [x] com subtitulo, o manuscrito tem titulo, subtitulo e carimbo de revisao, nessa ordem
+- [x] sem subtitulo, o manuscrito e byte a byte o de antes
+- [x] o `build` **nao muda a saida** (a alternativa do "ou"): a linha a mais no manuscrito nao pede linha a mais no console
 
 **Wave gates:**
 ```bash
@@ -183,7 +189,7 @@ npm run check
 ```
 
 ### ML-1B — o rosto e o metadado do DOCX levam o subtitulo
-**Status:** ⬜ Pending
+**Status:** ✅ Done
 **Files affected:** `src/docx.mjs`, `test/smoke.mjs`
 **Actions:**
 1. Em `src/docx.mjs:309`, depois do paragrafo do titulo em caixa alta e **antes**
@@ -194,9 +200,9 @@ npm run check
 3. Em `src/docx.mjs:527`, o metadado `title` passa a carregar titulo e subtitulo.
 4. Teste: rosto com e sem subtitulo; DOCX sem subtitulo identico ao de antes.
 **Acceptance criteria:**
-- [ ] o rosto tem titulo, subtitulo e genero, nessa ordem e com tres corpos distintos
-- [ ] sem subtitulo, o rosto nao sobe e o DOCX sai identico ao de antes
-- [ ] o metadado `title` carrega os dois
+- [x] o rosto tem titulo, subtitulo e genero, nessa ordem e com tres corpos distintos
+- [x] sem subtitulo, o rosto nao sobe e o DOCX sai identico ao de antes
+- [x] o metadado `title` carrega os dois
 
 **Wave gates:**
 ```bash

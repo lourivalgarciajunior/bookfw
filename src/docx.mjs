@@ -308,6 +308,18 @@ export async function docx(args) {
     alignment: AlignmentType.CENTER, spacing: { after: 200 },
     children: [new TextRun({ text: texto(cfg.titulo).toUpperCase(), font: SERIF, size: 52, characterSpacing: 80 })],
   }));
+  // O subtitulo entra entre o titulo e o genero, com corpo proprio: 28 fica
+  // entre os 52 do titulo e os 24 do autor, e nao se confunde com os 20 em
+  // italico cinza do genero. Sem subtitulo NAO sai paragrafo nenhum, nem vazio
+  // — ao contrario do genero abaixo, porque o rosto de obra sem subtitulo tem
+  // de sair identico ao de antes desta chave existir.
+  const subtitulo = texto(cfg.subtitulo);
+  if (subtitulo) {
+    filhos.push(new Paragraph({
+      alignment: AlignmentType.CENTER, spacing: { after: 200 },
+      children: [new TextRun({ text: subtitulo, font: SERIF, size: 28, color: '444444' })],
+    }));
+  }
   // O genero de fabrica do `init` ("a definir") nao e texto da obra: no rosto,
   // diria ao leitor que o autor esqueceu de preencher. Sem genero, o paragrafo
   // fica vazio e guarda o espaco, para o autor nao subir.
@@ -524,7 +536,7 @@ export async function docx(args) {
   const estilo = (id, name, run, paragraph) => ({ id, name, basedOn: 'Normal', next: 'Normal', run: { font: SERIF, ...run }, paragraph });
   const doc = new Document({
     creator: texto(cfg.autor),
-    title: texto(cfg.titulo),
+    title: [texto(cfg.titulo), texto(cfg.subtitulo)].filter(Boolean).join(' — '),
     description: 'Versao de leitura — nao publicada.',
     features: comSumario || comIndice ? { updateFields: true } : undefined,
     styles: {
