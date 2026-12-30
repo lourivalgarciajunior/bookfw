@@ -407,6 +407,7 @@ bookfw publicar                          # os três arquivos
 bookfw publicar --formato ebook          # só um: ebook, impresso ou capa
 bookfw publicar --formato impresso --miolo a5
 bookfw publicar --formato capa --paginas 110
+bookfw publicar --formato capa-dura      # so quando pedida
 ```
 
 | Arquivo | O que é |
@@ -414,6 +415,7 @@ bookfw publicar --formato capa --paginas 110
 | `<titulo> — ebook.docx` | sumário com um link por entrada, sem número de página, rodapé nem índice |
 | `<titulo> — impresso.pdf` | o miolo, em 6×9 polegadas; o DOCX que o gerou fica ao lado |
 | `<titulo> — capa do impresso.pdf` | verso, lombada e frente a 300 dpi, com sangria |
+| `<titulo> — capa da capa dura.pdf` | o mesmo, na medida da capa dura 6×9 do KDP, de 75 a 550 páginas, só tipográfica |
 
 - **Sem marca de revisão.** Nada de número, nota ou "versão de leitura", no texto
   ou nos metadados. A saída do comando diz de qual revisão o texto saiu.
@@ -425,6 +427,9 @@ bookfw publicar --formato capa --paginas 110
   é. A capa do impresso só existe em 6×9.
 - **A lombada usa as páginas contadas no PDF do miolo**, e não a estimativa. Mudou
   o texto, rode de novo: a lombada muda junto.
+- **Edição em outro idioma:** `idioma: en` ou `idioma: es` no `livro.yaml` troca os
+  rótulos que o gerador imprime (sumário, índice, capítulo, parte) e a língua do
+  documento. Sem a chave, português. Idioma sem tabela é erro.
 - O PDF do miolo sai do mesmo conversor do `bookfw pdf` (`--conversor`). Com
   outro que não o Word, confira os números do sumário e do índice.
 

@@ -170,6 +170,15 @@ const ESPESSURA_PAGINA = 0.002252 * DPI; // polegada por pagina, papel branco
 const PALAVRAS_POR_PAGINA = 250;
 
 /**
+ * Capa dura 6x9 do KDP, em polegadas, lida na calculadora de capas da loja em
+ * 2026-12-30 com 110 e com 200 paginas: 14,011 e 14,214 de largura, 0,437 e
+ * 0,639 de lombada. A diferenca entre as duas e a espessura do papel; os 0,189
+ * que sobram sao as placas. `dobra` e o que vira para dentro da placa, e
+ * `articulacao` a faixa ao lado da lombada onde nao pode haver texto.
+ */
+const DURA = { painel: 6.197, altura: 9.236, dobra: 0.591, articulacao: 0.394, placas: 0.189, bordaCodigo: 0.375, min: 75, max: 550 };
+
+/**
  * Paleta por genero. Nao e decoracao: e a primeira leitura que a estante faz da
  * obra, e errar o genero na cor custa o leitor que teria gostado do livro.
  */
@@ -325,14 +334,14 @@ function paginasPedidas(valor) {
  * a medida exata do papel; a imagem, arredondada para pixel inteiro, passa dela
  * por fracao de pixel e e centralizada, para nao sobrar fio branco na borda.
  */
-export function pdfDaCapa({ rgba, largura, altura, paginas, titulo = '', autor = '' }) {
+export function pdfDaCapa({ rgba, largura, altura, paginas, papel = null, titulo = '', autor = '' }) {
   const rgb = Buffer.alloc(largura * altura * 3);
   for (let i = 0, j = 0; j < rgb.length; i += 4, j += 3) {
     rgb[j] = rgba[i]; rgb[j + 1] = rgba[i + 1]; rgb[j + 2] = rgba[i + 2];
   }
   const pt = (pol) => Number((pol * 72).toFixed(3));
-  const W = pt(12 + 0.25 + (paginas * ESPESSURA_PAGINA) / DPI);
-  const H = pt(9.25);
+  const W = pt(papel ? papel.largura : 12 + 0.25 + (paginas * ESPESSURA_PAGINA) / DPI);
+  const H = pt(papel ? papel.altura : 9.25);
   const iw = pt(largura / DPI);
   const ih = pt(altura / DPI);
   const desenho = `q ${iw} 0 0 ${ih} ${((W - iw) / 2).toFixed(3)} ${((H - ih) / 2).toFixed(3)} cm /Im0 Do Q`;
@@ -431,12 +440,12 @@ function svgFrente({ largura, altura, cfg, arte, paleta, escurecer = ESCURECER_P
  * O fio e o nome do autor ficam abaixo disso de proposito: sao curtos e vivem na
  * margem esquerda, longe do codigo, que e colado na direita.
  */
-export function linhasDoVerso(blurb, largura, altura) {
+export function linhasDoVerso(blurb, largura, altura, bordaCodigo = CODIGO_DE_BARRAS.borda) {
   const corpo = Math.round(largura * 0.038);
   const margem = Math.round(largura * 0.12);
   const util = largura - margem * 2;
   const topo = Math.round(altura * 0.3);
-  const topoDoCodigo = altura - CODIGO_DE_BARRAS.borda - CODIGO_DE_BARRAS.altura;
+  const topoDoCodigo = altura - bordaCodigo - CODIGO_DE_BARRAS.altura;
   const cabem = Math.max(1, Math.floor((topoDoCodigo - topo) / (corpo * 1.6)) + 1);
   const todas = [];
   for (const paragrafo of String(blurb || '').split(/\n{2,}/).map((s) => s.trim()).filter(Boolean)) {
@@ -451,10 +460,10 @@ export function linhasDoVerso(blurb, largura, altura) {
  * O texto sai de `docs/quarta-capa.md` quando o autor escreve um, e da promessa
  * ao leitor do plano diretor quando nao — ver `quartaCapaDe`.
  */
-function svgVerso({ largura, altura, paleta, blurb, autor }) {
+function svgVerso({ largura, altura, paleta, blurb, autor, bordaCodigo }) {
   const p = [`<rect x="0" y="0" width="${largura}" height="${altura}" fill="${paleta.fundo}"/>`];
   if (!blurb) return p.join('\n  ');
-  const { linhas, corpo, margem, util, topo } = linhasDoVerso(blurb, largura, altura);
+  const { linhas, corpo, margem, util, topo } = linhasDoVerso(blurb, largura, altura, bordaCodigo);
   linhas.forEach((linha, i) => {
     if (!linha) return;   // linha vazia e respiro entre paragrafos, nao <text> vazio
     p.push(`<text x="${margem}" y="${topo + i * corpo * 1.6}" font-family="Georgia, 'Times New Roman', serif"`
@@ -468,9 +477,45 @@ function svgVerso({ largura, altura, paleta, blurb, autor }) {
   return p.join('\n  ');
 }
 
+/** A capa dura aberta: dobra, verso, lombada com as placas, frente, dobra. */
+export function medidasDaCapaDura(paginas) {
+  const lombada = (paginas * ESPESSURA_PAGINA) / DPI + DURA.placas;
+  const papel = { largura: DURA.dobra * 2 + DURA.painel * 2 + lombada, altura: DURA.dobra * 2 + DURA.altura };
+  const px = (pol) => Math.round(pol * DPI);
+  return {
+    papel, lombada: px(lombada), dobra: px(DURA.dobra), painel: px(DURA.painel), alturaPainel: px(DURA.altura),
+    bordaCodigo: px(DURA.bordaCodigo), largura: Math.ceil(papel.largura * DPI), altura: Math.ceil(papel.altura * DPI),
+  };
+}
+
+function svgCapaDura({ cfg, paleta, blurb, escurecer, paginas, abre }) {
+  const m = medidasDaCapaDura(paginas);
+  const xLombada = m.dobra + m.painel;
+  const xFrente = xLombada + m.lombada;
+  const naLombada = textoDaLombada(cfg.titulo, m.lombada, paginas);
+  const frente = svgFrente({ largura: m.painel, altura: m.alturaPainel, cfg, arte: null, paleta, escurecer, x: xFrente });
+  const meio = xLombada + m.lombada / 2;
+  return { ...m, paginas, naLombada, subtitulo: frente.subtitulo, svg: [
+    abre(m.largura, m.altura),
+    `  <rect width="${m.largura}" height="${m.altura}" fill="${paleta.fundo}"/>`,
+    `  <g transform="translate(0,${m.dobra})">`,
+    `  <g transform="translate(${m.dobra},0)">${svgVerso({ largura: m.painel, altura: m.alturaPainel, paleta, blurb, autor: cfg.autor, bordaCodigo: m.bordaCodigo })}</g>`,
+    `  ${frente.svg}`,
+    naLombada
+      ? `  <text x="${meio}" y="${m.alturaPainel / 2 + naLombada.deslocamento}" font-family="Georgia, serif"`
+        + ` font-size="${naLombada.corpo}" fill="${paleta.texto}" text-anchor="middle"`
+        + ` transform="rotate(90 ${meio} ${m.alturaPainel / 2})">${escapar(cfg.titulo)}</text>`
+      : '',
+    '  </g>',
+    '</svg>',
+  ].filter(Boolean).join('\n') };
+}
+
 export function svgDaCapa({ formato, cfg, arte, palavras, blurb, escurecer = ESCURECER_PADRAO, paginasReais = null }) {
   const paleta = paletaDe(cfg.genero);
   const abre = (w, h) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">`;
+
+  if (formato === 'capa-dura') return svgCapaDura({ cfg, paleta, blurb, escurecer, paginas: paginasReais, abre });
 
   if (formato === 'impressao') {
     // Capa espalhada: verso + lombada + frente, com sangria em volta de tudo.
@@ -533,7 +578,7 @@ async function carregarResvg(raiz) {
   return null;
 }
 
-const FORMATOS = ['ebook', 'impressao', 'miniatura', 'svg'];
+const FORMATOS = ['ebook', 'impressao', 'capa-dura', 'miniatura', 'svg'];
 
 /** `destinoPdf` e do `publicar`: o PDF da capa sai junto do miolo. */
 export async function capa(args, destinoPdf = null) {
@@ -548,7 +593,12 @@ export async function capa(args, destinoPdf = null) {
   const pedidos = [...new Set((args.formato ? String(args.formato).split(',') : ['ebook'])
     .map((x) => x.trim()).map((x) => (x === 'svg' ? 'ebook' : x)))];
   for (const f of pedidos) if (!FORMATOS.includes(f)) throw new Erro(`--formato deve ser um de ${FORMATOS.join(', ')}`);
-  if (paginasReais && !pedidos.includes('impressao')) throw new Erro('--paginas so vale com --formato impressao: e a lombada que depende dela.');
+  const daGrafica = (f) => f === 'impressao' || f === 'capa-dura';
+  if (paginasReais && !pedidos.some(daGrafica)) throw new Erro('--paginas so vale com --formato impressao ou capa-dura: e a lombada que depende dela.');
+  if (pedidos.includes('capa-dura')) {
+    if (!paginasReais) throw new Erro('a capa dura precisa de --paginas N: a medida dela nao se estima.');
+    if (paginasReais < DURA.min || paginasReais > DURA.max) throw new Erro(`a capa dura vai de ${DURA.min} a ${DURA.max} paginas. Veio ${paginasReais}.`);
+  }
   const soSvg = Boolean(args.formato) && String(args.formato).split(',').every((x) => x.trim() === 'svg');
 
   // A calibragem do veu e da OBRA, nao da linha de comando: sem lugar para
@@ -570,6 +620,9 @@ export async function capa(args, destinoPdf = null) {
   // Sem arte, capa tipografica: o autor com o livro pronto e sem ilustracao nao
   // pode ficar bloqueado. `--tipografica` forca isso mesmo havendo arte.
   const arquivoArte = args.tipografica ? null : arteDe(raiz);
+  // A arte teria de continuar pela dobra; cortada no painel, sobraria um fio na
+  // borda da placa. Recusar e melhor que imprimir isso.
+  if (arquivoArte && pedidos.includes('capa-dura')) throw new Erro('a capa dura so sai tipografica por enquanto. Use --tipografica.');
   let arte = null;
   if (arquivoArte) {
     const ext = arquivoArte.split('.').pop().toLowerCase();
@@ -604,8 +657,8 @@ export async function capa(args, destinoPdf = null) {
   for (const formato of pedidos) {
     const r = svgDaCapa({ formato, cfg, arte, palavras, blurb, escurecer, paginasReais });
     if (r.subtitulo) subtitulos.push(r.subtitulo);
-    if (formato === 'impressao') avisoLombada = `${r.paginas} paginas ${paginasReais ? 'informadas, papel branco' : 'estimadas'}, lombada de ${r.lombada}px (${(r.lombada / DPI).toFixed(3)}in)`;
-    if (formato === 'impressao' && paginasReais) {
+    if (daGrafica(formato)) avisoLombada = `${r.paginas} paginas ${paginasReais ? 'informadas, papel branco' : 'estimadas'}, lombada de ${r.lombada}px (${(r.lombada / DPI).toFixed(3)}in)`;
+    if (daGrafica(formato) && paginasReais) {
       if (!r.naLombada) avisosDaGrafica.push(`lombada sem titulo: com menos de ${PAGINAS_PARA_TEXTO} paginas nao cabe texto nela`);
       else if (r.naLombada.corpo < (7 / 72) * DPI) avisosDaGrafica.push(`titulo da lombada com ${((r.naLombada.corpo * 72) / DPI).toFixed(1)} pt, pequeno para ler`);
       // Antes havia um `versoInvadeCodigo` que media se o texto entrava na faixa
@@ -613,7 +666,9 @@ export async function capa(args, destinoPdf = null) {
       // justamente as linhas que invadiriam, entao o aviso quase nunca saia. Com
       // o limite tirado da geometria, texto nunca chega la: o que sobra e dizer
       // quanto nao coube, com numero.
-      const verso = linhasDoVerso(blurb, TRIM.largura, TRIM.altura);
+      const verso = formato === 'capa-dura'
+        ? linhasDoVerso(blurb, r.painel, r.alturaPainel, r.bordaCodigo)
+        : linhasDoVerso(blurb, TRIM.largura, TRIM.altura);
       if (verso.cortadas) {
         avisosDaGrafica.push(`a quarta capa nao cabe: ${verso.cortadas} linha(s) a mais do que as ${verso.cabem}`
           + ` que cabem antes da area do codigo de barras — encurte ${origemBlurb}`);
@@ -624,12 +679,12 @@ export async function capa(args, destinoPdf = null) {
     const imagem = new Resvg(r.svg, { fitTo: { mode: 'width', value: r.largura }, font: { loadSystemFonts: true } })
       .render();
     gerados.push(escrever(join(raiz, 'capa', `${base}-${formato}.png`), imagem.asPng()));
-    if (formato !== 'impressao' || !paginasReais) continue;
-    const pdf = destinoPdf || join(raiz, 'capa', `${base}-impressao.pdf`);
+    if (!daGrafica(formato) || !paginasReais) continue;
+    const pdf = destinoPdf || join(raiz, 'capa', `${base}-${formato}.pdf`);
     mkdirSync(dirname(pdf), { recursive: true });
     try {
       writeFileSync(pdf, pdfDaCapa({
-        rgba: imagem.pixels, largura: imagem.width, altura: imagem.height, paginas: r.paginas, titulo: cfg.titulo, autor: cfg.autor,
+        rgba: imagem.pixels, largura: imagem.width, altura: imagem.height, paginas: r.paginas, papel: r.papel, titulo: cfg.titulo, autor: cfg.autor,
       }));
     } catch (e) {
       if (['EBUSY', 'EPERM', 'EACCES'].includes(e.code)) throw new Erro(`${rel(raiz, pdf)} esta aberto em outro programa. Feche e rode de novo.`);
@@ -641,7 +696,7 @@ export async function capa(args, destinoPdf = null) {
   console.log(`${c.green('capa gerada')}  ${gerados.map((g) => rel(raiz, g)).join(', ')}`);
   const origemVeu = args.escurecer !== undefined ? '--escurecer' : (daObra !== undefined && daObra !== '' ? 'livro.yaml' : 'padrao');
   console.log(c.dim(`  ${arquivoArte ? `arte: ${rel(raiz, arquivoArte)} escurecida ${Math.round(escurecer * 100)}% (${origemVeu})` : 'tipografica, sem arte'} | genero ${cfg.genero || 'padrao'}`));
-  if (pedidos.includes('impressao')) {
+  if (pedidos.some(daGrafica)) {
     console.log(c.dim(`  quarta capa: ${origemBlurb || 'vazia — sem docs/quarta-capa.md e sem plano diretor'}`));
   }
   if (avisoLombada) console.log(c.dim(`  ${avisoLombada}`));

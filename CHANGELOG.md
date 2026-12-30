@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.12.0 — 2026-12-30
+
+### Novo
+
+- **`idioma: en` e `idioma: es` no `livro.yaml`** trocam os rótulos que o gerador
+  imprime (sumário, índice, capítulo, parte) e a língua do DOCX. Sem a chave, o
+  arquivo sai igual a antes. Idioma sem tabela é erro.
+- **`bookfw publicar --formato capa-dura`** gera a capa da edição de capa dura
+  6×9 do KDP, com as medidas da calculadora da loja: placas na lombada, dobra e
+  margem do código de barras. Só sai quando pedida, de 75 a 550 páginas, e só
+  tipográfica.
+
 ## 0.11.0 — 2026-12-30
 
 ### Novo

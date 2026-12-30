@@ -41,7 +41,7 @@ const AJUDA = `bookfw ${VERSAO} — governanca de escrita de livros
   bookfw canon new <tipo> "Nome"    ficha de personagem ou lugar
   bookfw brief <cap> [--cena N]     briefing da cena — o pacote do escritor
   bookfw capa brief                 briefing da capa, derivado da obra
-  bookfw capa [--formato <f>]       compoe a capa (svg,ebook,impressao,miniatura)
+  bookfw capa [--formato <f>]       compoe a capa (svg,ebook,impressao,capa-dura,miniatura)
   bookfw capa --formato impressao --paginas N
                                     lombada pelo numero real de paginas, e PDF da capa
   bookfw capa --escurecer 0.1       veu sobre a arte, 0 a 1 (padrao 0.42)
@@ -57,7 +57,7 @@ const AJUDA = `bookfw ${VERSAO} — governanca de escrita de livros
                                     (livro.yaml: referencia_biblica, sumario, indice —
                                     ver README, "A versao de leitura")
   bookfw publicar                   ebook, miolo e capa para a loja, sem marca de revisao
-  bookfw publicar --formato <f>     so alguns: ebook,impresso,capa (--miolo 6x9 ou a5)
+  bookfw publicar --formato <f>     so alguns: ebook,impresso,capa,capa-dura (--miolo 6x9 ou a5)
   bookfw revisao "o que mudou"      registra uma revisao da obra — numero, data e nota
                                     (vai no rosto, no rodape e no nome do DOCX)
 

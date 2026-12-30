@@ -12,7 +12,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
 import { paginasDoPdf } from '../src/pdf.mjs';
-import { linhasDoVerso, quartaCapaDe, textoDaLombada } from '../src/capa.mjs';
+import { medidasDaCapaDura, linhasDoVerso, quartaCapaDe, textoDaLombada } from '../src/capa.mjs';
 
 const CLI = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'bookfw.mjs');
 const base = mkdtempSync(join(tmpdir(), 'bookfw-pub-'));
@@ -212,6 +212,44 @@ if (!temDocx) {
   ok('a versao de leitura continua A5, com a revisao no rosto e no rodape',
     /<w:pgSz[^>]*w:w="8391"/.test(leitura['word/document.xml']) && leitura['word/document.xml'].includes('NOTA-DE-REVISAO')
     && Object.entries(leitura).some(([n, t]) => n.startsWith('word/footer') && t.includes('revisão 1')));
+}
+
+// -------------------------------------------------------------- capa dura
+{
+  // Os numeros esperados sao os da calculadora do KDP, e nao os da funcao.
+  const perto = (a, b) => Math.abs(a - b) <= 0.003;
+  const [m110, m200] = [110, 200].map(medidasDaCapaDura);
+  ok('capa dura bate com a calculadora do KDP em 110 e em 200 paginas',
+    perto(m110.papel.largura, 14.011) && perto(m200.papel.largura, 14.214) && perto(m110.papel.altura, 10.417)
+    && m110.lombada === 131 && m200.lombada === 192);
+  const p = obra('Obra Dura');
+  ok('capa dura sem paginas, ou fora de 75 a 550, e erro', p.rodar('capa', '--formato', 'capa-dura').codigo === 1
+    && ['74', '551'].every((n) => p.rodar('capa', '--formato', 'capa-dura', '--paginas', n).codigo === 1));
+  const r = p.rodar('publicar', '--formato', 'capa-dura', '--paginas', '110');
+  ok('publicar gera a capa dura, e so ela', r.codigo === 0 && (!temResvg || p.tem().join() === 'Obra Dura — capa da capa dura.pdf'));
+  if (temResvg) {
+    const box = readFileSync(p.arq('capa da capa dura.pdf')).toString('latin1').match(/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/);
+    ok('o PDF da capa dura tem a medida do papel', perto(box[1] / 72, 14.011) && perto(box[2] / 72, 10.417));
+  }
+  mkdirSync(join(p.dir, 'capa'), { recursive: true });
+  writeFileSync(join(p.dir, 'capa', 'arte.png'), 'x');
+  ok('capa dura com arte recusa, em vez de deixar fio na borda', p.rodar('capa', '--formato', 'capa-dura', '--paginas', '110').codigo === 1);
+}
+
+// ----------------------------------------------------------------- idioma
+if (temDocx) {
+  const p = obra('Obra Traduzida');
+  const base0 = readFileSync(p.yaml, 'utf8');
+  const doc = async (idioma, nome = 'ebook') => {
+    writeFileSync(p.yaml, base0 + (idioma ? `\nidioma: ${idioma}\n` : ''), 'utf8');
+    const r = p.rodar('publicar', '--formato', nome, '--conversor', conversor);
+    return r.codigo ? null : abrir(p.arq(`${nome}.docx`));
+  };
+  const [pt, en, es] = [await doc(''), await doc('en-US', 'impresso'), await doc('es')].map((z) => z['word/document.xml'] + z['word/styles.xml']);
+  ok('sem idioma continua portugues, sem marca de lingua', ['Sumário', 'capítulo 01', 'parte I', 'PARTE I'].every((t) => pt.includes(t)) && !pt.includes('w:lang'));
+  ok('idioma en troca todos os rotulos', ['Contents', 'chapter 01', 'part I', 'PART I', 'en-US'].every((t) => en.includes(t)) && !/Sumário|capítulo|parte I|PARTE/.test(en));
+  ok('idioma es troca todos os rotulos', ['Índice', 'capítulo 01', 'es-MX'].every((t) => es.includes(t)) && !es.includes('Sumário'));
+  ok('idioma sem tabela e erro', await doc('fr') === null);
 }
 
 rmSync(base, { recursive: true, force: true });

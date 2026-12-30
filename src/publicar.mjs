@@ -14,17 +14,20 @@ import { converterUm, paginasDoPdf } from './pdf.mjs';
 import { capa } from './capa.mjs';
 import { selecao } from './build.mjs';
 
-const FORMATOS = ['ebook', 'impresso', 'capa'];
+const PADRAO = ['ebook', 'impresso', 'capa'];
+// A capa dura so sai quando pedida: nem todo livro tem, e ela exige 75 paginas.
+const FORMATOS = [...PADRAO, 'capa-dura'];
 
 export async function publicar(args) {
   const raiz = acharProjeto();
   const cfg = lerConfig(raiz);
-  const pedidos = args.formato ? String(args.formato).split(',').map((x) => x.trim()) : FORMATOS;
+  const pedidos = args.formato ? String(args.formato).split(',').map((x) => x.trim()) : PADRAO;
   for (const f of pedidos) if (!FORMATOS.includes(f)) throw new Erro(`--formato deve ser um de ${FORMATOS.join(', ')}`);
 
   const miolo = String(args.miolo ?? (cfg.miolo || '6x9')).trim().toLowerCase();
   if (!Object.hasOwn(MIOLOS, miolo)) throw new Erro(`miolo deve ser um de ${Object.keys(MIOLOS).join(', ')}. Veio "${miolo}".`);
-  if (pedidos.includes('capa') && miolo !== '6x9') {
+  const capas = pedidos.filter((f) => f === 'capa' || f === 'capa-dura');
+  if (capas.length && miolo !== '6x9') {
     throw new Erro('a capa do impresso so existe em 6x9. Com outro miolo, use --formato ebook,impresso.');
   }
 
@@ -66,13 +69,17 @@ export async function publicar(args) {
     if (conv.tipo !== 'word') console.log(c.yellow('  confira os numeros do sumario e do indice: so o Word os atualiza com garantia'));
   }
 
-  if (pedidos.includes('capa')) {
+  if (capas.length) {
     let paginas = args.paginas;
     if (paginas === undefined) {
       if (!existsSync(pdf)) throw new Erro('a capa precisa do numero de paginas: gere o impresso antes, ou informe --paginas N.');
       paginas = paginasDoPdf(pdf);
       if (!paginas) throw new Erro(`nao deu para contar as paginas de ${rel(raiz, pdf)}. Informe --paginas N.`);
     }
-    await capa({ formato: 'impressao', paginas, escurecer: args.escurecer, tipografica: args.tipografica }, arquivo('capa do impresso.pdf'));
+    const saidas = { capa: ['impressao', 'capa do impresso.pdf'], 'capa-dura': ['capa-dura', 'capa da capa dura.pdf'] };
+    for (const f of capas) {
+      const [formato, nome] = saidas[f];
+      await capa({ formato, paginas, escurecer: args.escurecer, tipografica: args.tipografica }, arquivo(nome));
+    }
   }
 }

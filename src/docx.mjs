@@ -14,6 +14,7 @@ import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { Erro, acharProjeto, c, canon, lerConfig, partes, rel } from './core.mjs';
 import { modoDeReferencia, trechosDeReferencia } from './biblia.mjs';
+import { rotulosDe } from './idioma.mjs';
 import { acharTermos, campoXE, fichasDoIndice, limparCampo, termosDaCena } from './indice.mjs';
 import { carimbo, carimboDeLeitura, revisaoAtual } from './revisao.mjs';
 import { CORTE_PADRAO, fragmentosEmitidos, prosaFinal, selecao } from './build.mjs';
@@ -189,6 +190,7 @@ export async function docx(args, publicacao = null) {
   // ------------------------------------------------- o que a obra liga
   // Tudo pelo livro.yaml; obra sem nenhuma destas chaves sai como antes.
   const sim = (v) => /^(sim|true|yes)$/i.test(texto(v));
+  const rotulos = rotulosDe(cfg);
   const modoRef = modoDeReferencia(cfg);
   const refLigada = modoRef === 'romano' || modoRef === 'arabico';
   // Em pontos no livro.yaml; o OOXML conta em meios-pontos.
@@ -437,8 +439,8 @@ export async function docx(args, publicacao = null) {
   if (ebook) {
     lugarDoSumario = filhos.length;
   } else if (comSumario) {
-    filhos.push(rubrica('Sumário', 1200));
-    filhos.push(new TableOfContents('Sumário', { tcFieldIdentifier: 'S', tcFieldLevelRange: '1-2' }));
+    filhos.push(rubrica(rotulos.sumario, 1200));
+    filhos.push(new TableOfContents(rotulos.sumario, { tcFieldIdentifier: 'S', tcFieldLevelRange: '1-2' }));
   }
 
   // ------------------------------------------------------------- capitulos
@@ -462,12 +464,12 @@ export async function docx(args, publicacao = null) {
       filhos.push(new Paragraph({ pageBreakBefore: true, spacing: { before: 3200 }, children: [] }));
       filhos.push(new Paragraph({
         alignment: AlignmentType.CENTER, spacing: { after: 260 },
-        children: [new TextRun({ text: `PARTE ${texto(parte.romano)}`, font: SERIF, size: 20, characterSpacing: 120, color: '888888' })],
+        children: [new TextRun({ text: `${rotulos.parte.toUpperCase()} ${texto(parte.romano)}`, font: SERIF, size: 20, characterSpacing: 120, color: '888888' })],
       }));
       filhos.push(new Paragraph({
         alignment: AlignmentType.CENTER,
         children: [
-          ...(comSumario ? entradaSumario(`Parte ${texto(parte.romano)} — ${texto(parte.titulo)}`, 1) : []),
+          ...(comSumario ? entradaSumario(`${rotulos.Parte} ${texto(parte.romano)} — ${texto(parte.titulo)}`, 1) : []),
           new TextRun({ text: texto(parte.titulo), font: SERIF, size: 40 }),
         ],
       }));
@@ -481,12 +483,12 @@ export async function docx(args, publicacao = null) {
     // tabela de Partes e ela tem linha para o ato, o leitor le "parte I", o
     // mesmo nome do divisor. Sem a linha, o ato continua ato.
     const daParte = ato ? mapaPartes.get(ato) : null;
-    const divisao = daParte ? `parte ${texto(daParte.romano)}` : cap.fm.ato ? `ato ${texto(cap.fm.ato)}` : '';
+    const divisao = daParte ? `${rotulos.parte} ${texto(daParte.romano)}` : cap.fm.ato ? `${rotulos.ato} ${texto(cap.fm.ato)}` : '';
     filhos.push(new Paragraph({
       pageBreakBefore: true,
       spacing: { before: 900, after: 60 }, alignment: AlignmentType.LEFT,
       children: [new TextRun({
-        text: `capítulo ${String(cap.numero).padStart(2, '0')}${divisao ? `  ·  ${divisao}` : ''}`,
+        text: `${rotulos.capitulo} ${String(cap.numero).padStart(2, '0')}${divisao ? `  ·  ${divisao}` : ''}`,
         font: SERIF, size: 18, allCaps: true, characterSpacing: 60, color: '888888',
       })],
     }));
@@ -582,8 +584,8 @@ export async function docx(args, publicacao = null) {
   // Sem nenhuma marca, o Word imprimiria "Nenhuma entrada de indice remissivo
   // foi encontrada" numa pagina propria: melhor nao ter pagina, e avisar.
   if (comIndice && marcasIndice) {
-    fim.push(rubrica('Índice', 1200, quebraFim()));
-    fim.push(new Paragraph({ children: campo('INDEX \\h "A" \\c "1" \\z "1046"', { resultado: true }) }));
+    fim.push(rubrica(rotulos.indice, 1200, quebraFim()));
+    fim.push(new Paragraph({ children: campo(`INDEX \\h "A" \\c "1" \\z "${rotulos.lcid}"`, { resultado: true }) }));
   }
 
   if (ebook) {
@@ -591,7 +593,7 @@ export async function docx(args, publicacao = null) {
       new Paragraph({
         pageBreakBefore: true, spacing: { before: 1200, after: 300 }, alignment: AlignmentType.CENTER,
         children: marcador('toc', [
-          new TextRun({ text: 'Sumário', font: SERIF, size: 22, allCaps: true, characterSpacing: 40, color: '666666' }),
+          new TextRun({ text: rotulos.sumario, font: SERIF, size: 22, allCaps: true, characterSpacing: 40, color: '666666' }),
         ]),
       }),
       ...linksDoSumario.map((e) => new Paragraph({
@@ -639,7 +641,8 @@ export async function docx(args, publicacao = null) {
       : { description: 'Versao de leitura — nao publicada.' }),
     features: !ebook && (comSumario || comIndice) ? { updateFields: true } : undefined,
     styles: {
-      default: { document: { run: { font: SERIF, size: 21 } } },
+      // So a obra que declara `idioma:` muda: sem ela o arquivo sai igual a antes.
+      default: { document: { run: { font: SERIF, size: 21, ...(rotulos.declarado ? { language: { value: rotulos.tag } } : {}) } } },
       paragraphStyles: [
         estilo('TOC1', 'toc 1', { size: 21, bold: true }, { spacing: { before: 200, after: 60 } }),
         estilo('TOC2', 'toc 2', { size: 20 }, { spacing: { after: 40 }, indent: { left: 280 } }),
