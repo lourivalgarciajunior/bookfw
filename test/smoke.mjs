@@ -913,6 +913,25 @@ function preenchePd(dir, extra = '') {
     existsSync(join(p.dir, 'capa', 'capa-impressao-impressao.svg')));
   ok('a quarta capa traz a promessa ao leitor do PD',
     readFileSync(join(p.dir, 'capa', 'capa-impressao-impressao.svg'), 'utf8').includes('chegou ao fundo'));
+
+  // docs/quarta-capa.md tem precedencia. O teste acima e o alvo de falsificacao
+  // deste: sem o arquivo, a contracapa continua saindo do PD, como sempre saiu.
+  writeFileSync(join(p.dir, 'docs', 'quarta-capa.md'),
+    'Uma noite, uma conta que nao fecha.\n\nE um homem que confere tres vezes.\n', 'utf8');
+  const saidaPropria = p.rodar('capa', '--formato', 'impressao');
+  const versoProprio = readFileSync(join(p.dir, 'capa', 'capa-impressao-impressao.svg'), 'utf8');
+  ok('com docs/quarta-capa.md, a contracapa sai do arquivo',
+    versoProprio.includes('uma conta que nao fecha') && versoProprio.includes('confere tres vezes'));
+  ok('e a promessa do PD sai de cena', !versoProprio.includes('chegou ao fundo'));
+  // O caminho sai com o separador da plataforma (`docs\quarta-capa.md` no
+  // Windows), entao o esperado se monta com `join`, e nao se escreve a mao.
+  ok('a saida diz de onde veio a quarta capa',
+    saidaPropria.saida.includes(`quarta capa: ${join('docs', 'quarta-capa.md')}`));
+
+  writeFileSync(join(p.dir, 'docs', 'quarta-capa.md'), '   \n\n \n', 'utf8');
+  p.rodar('capa', '--formato', 'impressao');
+  ok('arquivo so com espaco volta para a promessa do PD',
+    readFileSync(join(p.dir, 'capa', 'capa-impressao-impressao.svg'), 'utf8').includes('chegou ao fundo'));
 }
 
 {

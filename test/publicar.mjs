@@ -12,7 +12,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
 import { paginasDoPdf } from '../src/pdf.mjs';
-import { textoDaLombada, versoInvadeCodigo } from '../src/capa.mjs';
+import { linhasDoVerso, quartaCapaDe, textoDaLombada } from '../src/capa.mjs';
 
 const CLI = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'bookfw.mjs');
 const base = mkdtempSync(join(tmpdir(), 'bookfw-pub-'));
@@ -104,7 +104,30 @@ console.log(`publicar em ${base}`);
   }));
   ok('titulo comprido cede para caber na altura', textoDaLombada('x'.repeat(140), 200, 296).corpo * 140 * 0.52 <= 2700 * 0.9);
   ok('com 78 paginas nao ha texto na lombada, e com 79 ha', textoDaLombada('Obra', 53, 78) === null && textoDaLombada('Obra', 53, 79) !== null);
-  ok('texto longo na quarta capa e acusado, e curto nao', versoInvadeCodigo('palavra '.repeat(200)) && !versoInvadeCodigo('Uma frase curta.'));
+}
+
+// ------------------------------------------------------------ quarta capa
+{
+  const T = { largura: 6 * 300, altura: 9 * 300 };
+  const longo = linhasDoVerso('palavra '.repeat(200), T.largura, T.altura);
+  const curto = linhasDoVerso('Uma frase curta.', T.largura, T.altura);
+  ok('texto longo na quarta capa e acusado, e curto nao', longo.cortadas > 0 && curto.cortadas === 0);
+  ok('o que cabe vem da geometria, e nao do 18 que estava escrito', longo.cabem === 14 && longo.linhas.length === 14);
+  ok('a ultima linha fica ACIMA da area do codigo de barras',
+    curto.topo + (longo.cabem - 1) * curto.corpo * 1.6 <= T.altura - 0.25 * 300 - 1.2 * 300);
+
+  const doisParagrafos = linhasDoVerso('Primeiro.\n\nSegundo.', T.largura, T.altura);
+  ok('paragrafo sobrevive, com uma linha vazia entre os dois',
+    doisParagrafos.linhas.length === 3 && doisParagrafos.linhas[1] === '');
+  ok('uma linha so nao ganha respiro na frente', curto.linhas[0] !== '');
+
+  const dir = mkdtempSync(join(tmpdir(), 'bookfw-qc-'));
+  mkdirSync(join(dir, 'docs'), { recursive: true });
+  ok('sem o arquivo, nao ha quarta capa propria', quartaCapaDe(dir) === null);
+  writeFileSync(join(dir, 'docs', 'quarta-capa.md'), '   \n\n  \t \n');
+  ok('arquivo so com espaco conta como ausente', quartaCapaDe(dir) === null);
+  writeFileSync(join(dir, 'docs', 'quarta-capa.md'), '\nUm texto.\n\nE outro.\n\n');
+  ok('o arquivo inteiro e o texto, aparado nas pontas', quartaCapaDe(dir) === 'Um texto.\n\nE outro.');
 }
 
 // --------------------------------------------------------- capa --paginas

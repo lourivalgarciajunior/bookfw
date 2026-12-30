@@ -1,6 +1,6 @@
 # Changelog
 
-## Não lançado
+## 0.11.0 — 2026-12-30
 
 ### Novo
 
@@ -10,6 +10,25 @@
   as páginas contadas no PDF. Capítulo com ressalva recusa a publicação.
 - **`bookfw capa --formato impressao --paginas N`** calcula a lombada pelo número
   real de páginas, centraliza o título nela e grava a capa em PDF.
+- **A quarta capa sai de `docs/quarta-capa.md`** quando esse arquivo existe, e da
+  seção "Promessa ao leitor" do plano diretor quando não. O arquivo inteiro é o
+  texto; vazio ou só com espaço conta como ausente. Parágrafos são preservados, e
+  a saída do comando diz qual das duas fontes usou.
+
+  A Promessa é o contrato que o gate cobra da obra; a contracapa é onde o leitor
+  decide comprar. Com uma fonte só, a capa de *O Casco* saiu dizendo "Este livro
+  promete um suspense em que…".
+
+### Corrigido
+
+- **A quarta capa deixa de ser cortada em silêncio.** O limite era
+  `.slice(0, 18)` e passou a sair da geometria: quantas linhas cabem acima da
+  faixa do código de barras — 14 na medida de hoje, não 18. O que não cabe é
+  avisado com número, em vez de sumir.
+
+  O aviso antigo (`versoInvadeCodigo`) media **depois** do mesmo corte, então
+  descartava justamente as linhas que invadiriam e quase nunca disparava. Ele
+  saiu: com o limite vindo da conta, o texto não alcança mais o código de barras.
 
 Sem as opções novas, `docx` e `capa` geram o mesmo que antes.
 

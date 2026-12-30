@@ -43,6 +43,30 @@ export function arteDe(raiz) {
   return arq ? join(dir, arq) : null;
 }
 
+/** Onde mora a quarta capa escrita a mao, quando o autor escreve uma. */
+export const QUARTA_CAPA = join('docs', 'quarta-capa.md');
+
+/**
+ * A quarta capa escrita pelo autor. O arquivo INTEIRO e o texto: sem titulo,
+ * sem frontmatter, sem comentario — o que estiver nele vai para a contracapa.
+ *
+ * Existe porque a alternativa era pior. Ate aqui a contracapa saia dos 900
+ * primeiros caracteres da secao Promessa do plano diretor, e no livro real isso
+ * compunha certo e dizia a coisa errada: "Este livro promete um suspense em
+ * que...". A Promessa e o CONTRATO que o gate cobra da obra; a contracapa e
+ * onde o leitor decide comprar. Reescrever a Promessa para vender contaminaria
+ * a governanca, entao a contracapa ganhou arquivo proprio.
+ *
+ * Arquivo so com espaco em branco conta como ausente: capa em branco por um
+ * arquivo esquecido vazio e pior que cair na Promessa.
+ */
+export function quartaCapaDe(raiz) {
+  const arq = join(raiz, QUARTA_CAPA);
+  if (!existsSync(arq)) return null;
+  const texto = readFileSync(arq, 'utf8').trim();
+  return texto || null;
+}
+
 export function capaBrief(args) {
   const raiz = acharProjeto();
   const cfg = lerConfig(raiz);
@@ -391,31 +415,48 @@ function svgFrente({ largura, altura, cfg, arte, paleta, escurecer = ESCURECER_P
   return { svg: p.join('\n  '), subtitulo };
 }
 
-/** Onde o texto da quarta capa termina, para saber se ele invade o codigo de barras. */
-export function versoInvadeCodigo(blurb) {
-  const corpo = Math.round(TRIM.largura * 0.038);
-  const margem = Math.round(TRIM.largura * 0.12);
-  const linhas = quebrar(blurb || '', corpo, TRIM.largura - margem * 2).slice(0, 18);
-  const topoDoCodigo = TRIM.altura - CODIGO_DE_BARRAS.borda - CODIGO_DE_BARRAS.altura;
-  const esquerdaDoCodigo = TRIM.largura - CODIGO_DE_BARRAS.borda - CODIGO_DE_BARRAS.largura;
-  return linhas.some((l, i) => Math.round(TRIM.altura * 0.3) + i * corpo * 1.6 + corpo * 0.25 > topoDoCodigo
-    && margem + l.length * corpo * 0.52 > esquerdaDoCodigo);
+/**
+ * As linhas da quarta capa, ja quebradas, e quantas nao couberam.
+ *
+ * Duas coisas aqui eram constante e passaram a ser conta:
+ *
+ * 1. **O paragrafo sobrevive.** O `quebrar()` divide por `/\s+/`, entao um texto
+ *    de cinco paragrafos saia como um bloco so. Cada paragrafo e quebrado
+ *    separado, e entre eles vai uma linha vazia — que o desenho pula.
+ * 2. **O limite vem da geometria, e nao do 18 que estava escrito aqui.** A
+ *    ultima linha de texto tem de ficar acima da faixa do codigo de barras. Com
+ *    a medida de hoje isso da 14, e o 18 cortava calado: `resumo(..., 900)`
+ *    nunca deixava chegar la, mas texto escrito a mao chega.
+ *
+ * O fio e o nome do autor ficam abaixo disso de proposito: sao curtos e vivem na
+ * margem esquerda, longe do codigo, que e colado na direita.
+ */
+export function linhasDoVerso(blurb, largura, altura) {
+  const corpo = Math.round(largura * 0.038);
+  const margem = Math.round(largura * 0.12);
+  const util = largura - margem * 2;
+  const topo = Math.round(altura * 0.3);
+  const topoDoCodigo = altura - CODIGO_DE_BARRAS.borda - CODIGO_DE_BARRAS.altura;
+  const cabem = Math.max(1, Math.floor((topoDoCodigo - topo) / (corpo * 1.6)) + 1);
+  const todas = [];
+  for (const paragrafo of String(blurb || '').split(/\n{2,}/).map((s) => s.trim()).filter(Boolean)) {
+    if (todas.length) todas.push('');
+    todas.push(...quebrar(paragrafo, corpo, util));
+  }
+  return { linhas: todas.slice(0, cabem), cortadas: Math.max(0, todas.length - cabem), corpo, margem, util, topo, cabem };
 }
 
 /**
  * Quarta capa: e onde o leitor decide comprar, entao nao pode sair em branco.
- * O texto e a promessa ao leitor declarada no plano diretor — o mesmo contrato
- * que o gate cobra do livro, agora dito para quem ainda nao leu.
+ * O texto sai de `docs/quarta-capa.md` quando o autor escreve um, e da promessa
+ * ao leitor do plano diretor quando nao — ver `quartaCapaDe`.
  */
 function svgVerso({ largura, altura, paleta, blurb, autor }) {
   const p = [`<rect x="0" y="0" width="${largura}" height="${altura}" fill="${paleta.fundo}"/>`];
   if (!blurb) return p.join('\n  ');
-  const margem = Math.round(largura * 0.12);
-  const util = largura - margem * 2;
-  const corpo = Math.round(largura * 0.038);
-  const linhas = quebrar(blurb, corpo, util).slice(0, 18);
-  const topo = Math.round(altura * 0.3);
+  const { linhas, corpo, margem, util, topo } = linhasDoVerso(blurb, largura, altura);
   linhas.forEach((linha, i) => {
+    if (!linha) return;   // linha vazia e respiro entre paragrafos, nao <text> vazio
     p.push(`<text x="${margem}" y="${topo + i * corpo * 1.6}" font-family="Georgia, 'Times New Roman', serif"`
       + ` font-size="${corpo}" fill="${paleta.texto}" opacity="0.92">${escapar(linha)}</text>`);
   });
@@ -536,10 +577,20 @@ export async function capa(args, destinoPdf = null) {
     arte = `data:${mime};base64,${readFileSync(arquivoArte).toString('base64')}`;
   }
 
-  // A quarta capa sai da promessa ao leitor do PD; sem PD, sai vazia em vez de
-  // inventada — capa que promete o que o livro nao promete e pior que capa lisa.
-  const pd = planoDiretor(raiz);
-  const blurb = pd ? semMarcacao(resumo(secao(pd.corpo, 'Promessa'), 900) || resumo(secao(pd.corpo, 'Premissa'), 900)) : '';
+  // A quarta capa sai do arquivo que o autor escreveu; sem ele, da promessa ao
+  // leitor do PD; sem PD, sai vazia em vez de inventada — capa que promete o que
+  // o livro nao promete e pior que capa lisa.
+  //
+  // O texto proprio NAO passa pelo `resumo()`: ele devolve o primeiro paragrafo
+  // (`split(/\n{2,}/)[0]`), o que e o certo para aparar uma secao de plano
+  // diretor e o errado para uma contracapa de cinco paragrafos, que sairia com
+  // um. A marcacao continua sendo tirada: o autor escreve markdown.
+  const propria = quartaCapaDe(raiz);
+  const pd = propria ? null : planoDiretor(raiz);
+  const blurb = propria
+    ? semMarcacao(propria)
+    : (pd ? semMarcacao(resumo(secao(pd.corpo, 'Promessa'), 900) || resumo(secao(pd.corpo, 'Premissa'), 900)) : '');
+  const origemBlurb = propria ? QUARTA_CAPA : (blurb ? 'Promessa do plano diretor' : null);
 
   const base = cfg.slug || 'capa';
   const Resvg = soSvg ? null : await carregarResvg(raiz);
@@ -557,7 +608,16 @@ export async function capa(args, destinoPdf = null) {
     if (formato === 'impressao' && paginasReais) {
       if (!r.naLombada) avisosDaGrafica.push(`lombada sem titulo: com menos de ${PAGINAS_PARA_TEXTO} paginas nao cabe texto nela`);
       else if (r.naLombada.corpo < (7 / 72) * DPI) avisosDaGrafica.push(`titulo da lombada com ${((r.naLombada.corpo * 72) / DPI).toFixed(1)} pt, pequeno para ler`);
-      if (versoInvadeCodigo(blurb)) avisosDaGrafica.push('o texto da quarta capa entra na area do codigo de barras — encurte a Promessa do plano diretor');
+      // Antes havia um `versoInvadeCodigo` que media se o texto entrava na faixa
+      // do codigo de barras DEPOIS de um `.slice(0, 18)` — e o slice descartava
+      // justamente as linhas que invadiriam, entao o aviso quase nunca saia. Com
+      // o limite tirado da geometria, texto nunca chega la: o que sobra e dizer
+      // quanto nao coube, com numero.
+      const verso = linhasDoVerso(blurb, TRIM.largura, TRIM.altura);
+      if (verso.cortadas) {
+        avisosDaGrafica.push(`a quarta capa nao cabe: ${verso.cortadas} linha(s) a mais do que as ${verso.cabem}`
+          + ` que cabem antes da area do codigo de barras — encurte ${origemBlurb}`);
+      }
     }
     gerados.push(escrever(join(raiz, 'capa', `${base}-${formato}.svg`), r.svg));
     if (!Resvg) continue;
@@ -581,6 +641,9 @@ export async function capa(args, destinoPdf = null) {
   console.log(`${c.green('capa gerada')}  ${gerados.map((g) => rel(raiz, g)).join(', ')}`);
   const origemVeu = args.escurecer !== undefined ? '--escurecer' : (daObra !== undefined && daObra !== '' ? 'livro.yaml' : 'padrao');
   console.log(c.dim(`  ${arquivoArte ? `arte: ${rel(raiz, arquivoArte)} escurecida ${Math.round(escurecer * 100)}% (${origemVeu})` : 'tipografica, sem arte'} | genero ${cfg.genero || 'padrao'}`));
+  if (pedidos.includes('impressao')) {
+    console.log(c.dim(`  quarta capa: ${origemBlurb || 'vazia — sem docs/quarta-capa.md e sem plano diretor'}`));
+  }
   if (avisoLombada) console.log(c.dim(`  ${avisoLombada}`));
   for (const a of avisosDaGrafica) console.log(`  ${c.yellow('confira')} ${a}`);
 
