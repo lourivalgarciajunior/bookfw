@@ -4,7 +4,7 @@
 
 ### Novo
 
-- **`idioma: en` e `idioma: es` no `livro.yaml`** trocam os rótulos que o gerador
+- **`idioma: en`, `es`, `fr` e `it` no `livro.yaml`** trocam os rótulos que o gerador
   imprime (sumário, índice, capítulo, parte) e a língua do DOCX. Sem a chave, o
   arquivo sai igual a antes. Idioma sem tabela é erro.
 - **`bookfw publicar --formato capa-dura`** gera a capa da edição de capa dura

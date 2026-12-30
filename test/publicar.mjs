@@ -249,7 +249,10 @@ if (temDocx) {
   ok('sem idioma continua portugues, sem marca de lingua', ['Sumário', 'capítulo 01', 'parte I', 'PARTE I'].every((t) => pt.includes(t)) && !pt.includes('w:lang'));
   ok('idioma en troca todos os rotulos', ['Contents', 'chapter 01', 'part I', 'PART I', 'en-US'].every((t) => en.includes(t)) && !/Sumário|capítulo|parte I|PARTE/.test(en));
   ok('idioma es troca todos os rotulos', ['Índice', 'capítulo 01', 'es-MX'].every((t) => es.includes(t)) && !es.includes('Sumário'));
-  ok('idioma sem tabela e erro', await doc('fr') === null);
+  const [fr, it] = [await doc('fr'), await doc('it')].map((z) => z['word/document.xml'] + z['word/styles.xml']);
+  ok('idioma fr troca todos os rotulos', ['Sommaire', 'chapitre 01', 'partie I', 'PARTIE I', 'fr-FR'].every((t) => fr.includes(t)) && !/Sumário|capítulo/.test(fr));
+  ok('idioma it troca todos os rotulos', ['Indice', 'capitolo 01', 'it-IT'].every((t) => it.includes(t)) && !/Sumário|capítulo/.test(it));
+  ok('idioma sem tabela e erro', await doc('de') === null);
 }
 
 rmSync(base, { recursive: true, force: true });

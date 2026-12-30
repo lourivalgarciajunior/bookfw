@@ -427,7 +427,7 @@ bookfw publicar --formato capa-dura      # so quando pedida
   é. A capa do impresso só existe em 6×9.
 - **A lombada usa as páginas contadas no PDF do miolo**, e não a estimativa. Mudou
   o texto, rode de novo: a lombada muda junto.
-- **Edição em outro idioma:** `idioma: en` ou `idioma: es` no `livro.yaml` troca os
+- **Edição em outro idioma:** `idioma: en`, `es`, `fr` ou `it` no `livro.yaml` troca os
   rótulos que o gerador imprime (sumário, índice, capítulo, parte) e a língua do
   documento. Sem a chave, português. Idioma sem tabela é erro.
 - O PDF do miolo sai do mesmo conversor do `bookfw pdf` (`--conversor`). Com

@@ -17,7 +17,7 @@ O livro *Ninguém nasce santo* vai sair em inglês e espanhol e em capa dura, e 
 bookfw imprime os rótulos só em português e só conhece a capa comum.
 
 ## Acceptance Criteria
-- [x] `idioma: en` e `idioma: es` trocam sumário, índice, capítulo e parte.
+- [x] `idioma: en`, `es`, `fr` e `it` trocam sumário, índice, capítulo e parte.
 - [x] Sem `idioma:`, os rótulos continuam em português e o DOCX não ganha marca de língua.
 - [x] Idioma sem tabela é erro.
 - [x] `publicar --formato capa-dura` gera o PDF na medida da calculadora do KDP.
