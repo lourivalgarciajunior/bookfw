@@ -466,6 +466,26 @@ capa legítima, e o que desbloqueia o livro pronto sem ilustração.
 | `miniatura` | para mandar junto com o DOCX a quem vai ler e opinar |
 | `svg` | só o vetor, sem rasterizar |
 
+### A quarta capa
+
+O verso da capa de impressão sai de **`docs/quarta-capa.md`** quando esse arquivo
+existe, e da seção **Promessa ao leitor** do plano diretor quando não. A saída do
+comando diz qual das duas usou.
+
+O arquivo **inteiro** é o texto: sem título, sem frontmatter, sem comentário — o
+que estiver nele vai para a contracapa. Arquivo vazio ou só com espaço conta como
+ausente e cai na Promessa. Parágrafos separados por linha em branco saem
+separados na capa, e a marcação markdown é removida.
+
+Escreva um quando a contracapa importar. A Promessa é o **contrato** da obra, que
+o gate cobra; a contracapa é onde o leitor decide comprar. Em *O Casco* a
+automática compunha certo e dizia a coisa errada — começava com *"Este livro
+promete um suspense em que…"*.
+
+**Quanto cabe é conta, não palpite:** o comando quebra o texto e conta quantas
+linhas ficam acima da área do código de barras. O que passa disso é **avisado com
+número**, e não cortado calado.
+
 **O SVG sai em todo formato**, não só no ebook: é a fonte da verdade, versiona
 em texto no git, e a capa de impressão é justamente a que mais precisa de ajuste
 fino. A lombada é calculada da contagem de palavras, e o comando declara quantas
