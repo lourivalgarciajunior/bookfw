@@ -252,6 +252,13 @@ if (temDocx) {
   const [fr, it] = [await doc('fr'), await doc('it')].map((z) => z['word/document.xml'] + z['word/styles.xml']);
   ok('idioma fr troca todos os rotulos', ['Sommaire', 'chapitre 01', 'partie I', 'PARTIE I', 'fr-FR'].every((t) => fr.includes(t)) && !/Sumário|capítulo/.test(fr));
   ok('idioma it troca todos os rotulos', ['Indice', 'capitolo 01', 'it-IT'].every((t) => it.includes(t)) && !/Sumário|capítulo/.test(it));
+  const arqCap = p.capitulo(1, 'Primeiro');
+  writeFileSync(arqCap, `${readFileSync(arqCap, 'utf8')}\n\u00ab\u00a0Pourquoi\u00a0?\u00a0\u00bb dit-il\nensuite.\n`, 'utf8');
+  ok('espaco inseparavel sobrevive, e a quebra de linha vira espaco comum', (await doc('fr'))['word/document.xml'].includes('\u00ab\u00a0Pourquoi\u00a0?\u00a0\u00bb dit-il ensuite.'));
+  const antes = p.tem().join();
+  rmSync(p.arq('ebook.docx'));
+  const ajuda = p.rodar('publicar', '--help');
+  ok('--help mostra a ajuda e nao executa o comando', ajuda.codigo === 0 && ajuda.saida.includes('bookfw publicar') && antes.includes('ebook.docx') && !p.tem().join().includes('ebook.docx'));
   ok('idioma sem tabela e erro', await doc('de') === null);
 }
 

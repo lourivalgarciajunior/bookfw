@@ -251,7 +251,7 @@ export function quebrar(titulo, tamanho, larguraUtil) {
   const cabem = Math.max(6, Math.floor(larguraUtil / porGlifo));
   const linhas = [];
   let atual = '';
-  for (const palavra of String(titulo).split(/\s+/).filter(Boolean)) {
+  for (const palavra of String(titulo).split(/[ \t\r\n]+/).filter(Boolean)) {
     const tentativa = atual ? `${atual} ${palavra}` : palavra;
     if (tentativa.length > cabem && atual) { linhas.push(atual); atual = palavra; } else atual = tentativa;
   }

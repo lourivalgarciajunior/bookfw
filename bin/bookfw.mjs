@@ -78,6 +78,9 @@ function parse(argv) {
 const [, , cmd, ...resto] = process.argv;
 const args = parse(resto);
 
+// Pedir ajuda de um comando nao pode executa-lo: `publicar --help` regerava os arquivos.
+if (cmd && (args.help || args._.includes('-h'))) { console.log(AJUDA); process.exit(0); }
+
 try {
   switch (cmd) {
     case 'init': init(args); break;

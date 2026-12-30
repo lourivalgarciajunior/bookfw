@@ -12,6 +12,12 @@
   margem do código de barras. Só sai quando pedida, de 75 a 550 páginas, e só
   tipográfica.
 
+### Corrigido
+
+- **O espaço inseparável do texto não é mais apagado** no DOCX nem na quebra de
+  linha da capa. Em francês, `?`, `:` e `»` podiam cair sozinhos na linha seguinte.
+- **`bookfw <comando> --help` mostra a ajuda** em vez de executar o comando.
+
 ## 0.11.0 — 2026-12-30
 
 ### Novo

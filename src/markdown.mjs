@@ -21,6 +21,8 @@
 /** `* * *`, `***`, `---` ou `___` sozinhos na linha: separador de cena. */
 const SEPARADOR = /^\s*(?:(?:\*\s*){3,}|-{3,}|_{3,})\s*$/;
 const CERCA = /^\s*(?:```|~~~)/;
+/** Espaco comum e quebra de linha. O `\s` do JS inclui o inseparavel, que a tipografia francesa exige. */
+const ESPACO = /[ \t\r\n]+/g;
 const TITULO = /^\s*(#{1,6})\s+(.*)$/;
 const CITACAO = /^\s*>/;
 const TABELA = /^\s*\|/;
@@ -141,7 +143,7 @@ export function blocos(texto) {
       saida.push({ tipo: 'titulo', nivel: tit[1].length, texto: tit[2].trim() });
       // Titulo e de uma linha so; o resto do grupo e paragrafo.
       const resto = grupo.slice(1);
-      if (resto.length) saida.push({ tipo: 'paragrafo', texto: resto.join(' ').replace(/\s+/g, ' ').trim() });
+      if (resto.length) saida.push({ tipo: 'paragrafo', texto: resto.join(' ').replace(ESPACO, ' ').trim() });
       continue;
     }
 
@@ -183,7 +185,7 @@ export function blocos(texto) {
       continue;
     }
 
-    saida.push({ tipo: 'paragrafo', texto: grupo.join(' ').replace(/\s+/g, ' ').trim() });
+    saida.push({ tipo: 'paragrafo', texto: grupo.join(' ').replace(ESPACO, ' ').trim() });
   }
 
   return saida;
