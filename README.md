@@ -397,6 +397,42 @@ que receba `<entrada.docx> <saida.pdf>` — script `.mjs` roda com o Node do CLI
 
 Decisão em `ADR-2026-09-13-pdf-da-obra-sai-da-conversao-do-docx-de-cada-revisao-por-conversor-externo-detectado`.
 
+## Publicar
+
+`bookfw publicar` gera os arquivos que vão para a loja, em
+`manuscrito/publicacao/`. Ele **não envia nada**: quem publica é você.
+
+```bash
+bookfw publicar                          # os três arquivos
+bookfw publicar --formato ebook          # só um: ebook, impresso ou capa
+bookfw publicar --formato impresso --miolo a5
+bookfw publicar --formato capa --paginas 110
+```
+
+| Arquivo | O que é |
+|---|---|
+| `<titulo> — ebook.docx` | sumário com um link por entrada, sem número de página, rodapé nem índice |
+| `<titulo> — impresso.pdf` | o miolo, em 6×9 polegadas; o DOCX que o gerou fica ao lado |
+| `<titulo> — capa do impresso.pdf` | verso, lombada e frente a 300 dpi, com sangria |
+
+- **Sem marca de revisão.** Nada de número, nota ou "versão de leitura", no texto
+  ou nos metadados. A saída do comando diz de qual revisão o texto saiu.
+- **Capítulo com ressalva recusa.** `verificar:` preenchido ou `origem: ESPECIME`
+  param o comando, que diz quais capítulos são. O corte padrão é `pronto`, e
+  capítulo com prosa que ficou de fora é nomeado.
+- **O miolo é 6×9 por padrão.** `miolo: a5` no `livro.yaml`, ou `--miolo a5`,
+  escolhe o outro. A mancha de texto é a mesma nos dois, então a paginação também
+  é. A capa do impresso só existe em 6×9.
+- **A lombada usa as páginas contadas no PDF do miolo**, e não a estimativa. Mudou
+  o texto, rode de novo: a lombada muda junto.
+- O PDF do miolo sai do mesmo conversor do `bookfw pdf` (`--conversor`). Com
+  outro que não o Word, confira os números do sumário e do índice.
+
+A lombada vale para **papel branco**. Confira a capa no visualizador da loja antes
+de aprovar: as folgas e a área do código de barras usadas aqui vieram de fonte
+secundária. Decisão em
+`ADR-2026-12-30-publicacao-e-um-comando-proprio-que-gera-ebook-miolo-e-capa-sem-marca-de-revisao`.
+
 ## A capa
 
 O fluxo termina no livro publicado, e a capa é o único artefato que precisa de
@@ -435,6 +471,11 @@ em texto no git, e a capa de impressão é justamente a que mais precisa de ajus
 fino. A lombada é calculada da contagem de palavras, e o comando declara quantas
 páginas assumiu. A quarta capa recebe a promessa ao leitor do plano diretor —
 capa espalhada com verso em branco não é entregável.
+
+Com o livro fechado, `bookfw capa --formato impressao --paginas N` troca a
+estimativa pelo número real: a lombada sai certa, o título fica centralizado nela
+com 0,0625 polegada livre de cada lado, e a capa sai também em PDF. O
+`bookfw publicar` faz isso sozinho.
 
 Sobre a arte entra um véu escuro, para o título ler. Ele é calibrado para foto
 clara e **apaga arte que já nasce escura** — `--escurecer 0.05` quase não

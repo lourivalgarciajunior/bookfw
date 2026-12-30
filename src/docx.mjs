@@ -9,7 +9,7 @@
  * tres livros para tras. Ver ADR-2026-08-31.
  */
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import { Erro, acharProjeto, c, canon, lerConfig, partes, rel } from './core.mjs';
@@ -21,6 +21,17 @@ import { blocos, trechos } from './markdown.mjs';
 
 const A5 = { width: 8391, height: 11906 };
 const MARGENS = { top: 1080, bottom: 1080, left: 1080, right: 1080 };
+/** Os tamanhos de miolo que o `publicar` aceita, em vigesimos de ponto. */
+export const MIOLOS = {
+  a5: { pagina: A5, margem: MARGENS },
+  // 6x9 com a MESMA mancha de texto do A5: a diferenca vai toda para as margens,
+  // e rodape e cabecalho descem junto. Assim as linhas e as paginas quebram onde
+  // quebravam, e o numero no sumario impresso continua certo.
+  '6x9': {
+    pagina: { width: 8640, height: 12960 },
+    margem: { top: 1607, bottom: 1607, left: 1204, right: 1205, header: 1235, footer: 1235 },
+  },
+};
 const SERIF = 'Georgia';
 const MONO = 'Consolas';
 
@@ -79,6 +90,38 @@ async function carregarDocx(raiz) {
   );
 }
 
+/** Escreve o DOCX, com as recusas que valem para a leitura e para a publicacao. */
+async function gravarDocx(raiz, alvo, montar) {
+  // Caminho acima do limite classico do Windows: o Node escreve (o libuv passa
+  // por cima do MAX_PATH) e o Word por COM nao abre — sucesso aparente, arquivo
+  // inutilizavel. A ADR-2026-12-07 decidiu recusar, com o numero medido.
+  const LIMITE_CAMINHO = 260;
+  if (resolve(alvo).length > LIMITE_CAMINHO) {
+    throw new Erro([
+      `o caminho do arquivo teria ${resolve(alvo).length} caracteres, e o limite do Windows e ${LIMITE_CAMINHO}.`,
+      '       O Node escreveria o arquivo, mas o Word (que o `bookfw pdf` usa) nao',
+      '       o abriria, e o Explorer diria que o caminho nao existe.',
+      '       Encurte o `titulo` ou o `subtitulo` do livro.yaml, ou mova o projeto',
+      '       para uma pasta mais curta.',
+    ].join(String.fromCharCode(10)));
+  }
+  mkdirSync(dirname(alvo), { recursive: true });
+  // O leitor costuma estar com o arquivo anterior aberto no Word quando pede
+  // a versao nova. No Windows isso e EBUSY, e o stack trace cru nao ajuda
+  // ninguem a entender que basta fechar o documento.
+  try {
+    writeFileSync(alvo, await montar());
+  } catch (e) {
+    if (e.code === 'EBUSY' || e.code === 'EPERM' || e.code === 'EACCES') {
+      throw new Erro([
+        `${rel(raiz, alvo)} esta aberto em outro programa.`,
+        '       Feche o arquivo (Word costuma ser o culpado) e rode de novo.',
+      ].join(String.fromCharCode(10)));
+    }
+    throw e;
+  }
+}
+
 /** Uma pagina por secao `## ` — o formato do front matter e do apendice. */
 function secoes(caminho) {
   if (!existsSync(caminho)) return [];
@@ -89,17 +132,26 @@ function secoes(caminho) {
     });
 }
 
-export async function docx(args) {
+/**
+ * Um montador so para a leitura e para a publicacao: um segundo gerador
+ * defasaria do primeiro na correcao seguinte, que e como este arquivo nasceu.
+ *
+ * `publicacao` e `null` na versao de leitura, ou `{ tipo, miolo, alvo }` quando
+ * quem chama e o `bookfw publicar`. Ver ADR-2026-12-30.
+ */
+export async function docx(args, publicacao = null) {
   const raiz = acharProjeto();
   const cfg = lerConfig(raiz);
-  const minimo = args.desde || CORTE_PADRAO;
+  const minimo = args.desde || (publicacao ? 'pronto' : CORTE_PADRAO);
   const { caps } = selecao(raiz, minimo);
+  const ebook = publicacao?.tipo === 'ebook';
 
   const {
     Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType,
     Footer, PageNumber, SectionType, LineRuleType,
     Table, TableRow, TableCell, WidthType, BorderStyle,
     TableOfContents, VerticalAlignSection, XmlComponent, XmlAttributeComponent,
+    InternalHyperlink,
   } = await carregarDocx(raiz);
 
   // Campo do Word na forma que o proprio Word grava: inicio, instrucao, fim.
@@ -114,6 +166,17 @@ export async function docx(args) {
   class Instr extends XmlComponent {
     constructor(t) { super('w:instrText'); this.root.push(new AtribEspaco({ espaco: 'preserve' })); this.root.push(t); }
   }
+  // O `Bookmark` da biblioteca repete o mesmo `w:id` em todos os marcadores
+  // (docx 9.7.1), e o OOXML pede um por marcador.
+  class AtribMarca extends XmlAttributeComponent { xmlKeys = { id: 'w:id', nome: 'w:name' }; }
+  class Marca extends XmlComponent {
+    constructor(tag, atributos) { super(tag); this.root.push(new AtribMarca(atributos)); }
+  }
+  let marcadores = 0;
+  const marcador = (nome, filhosDoMarcador = []) => {
+    const id = ++marcadores;
+    return [new Marca('w:bookmarkStart', { id, nome }), ...filhosDoMarcador, new Marca('w:bookmarkEnd', { id })];
+  };
   const corridaDe = (filho) => new TextRun({ children: [filho] });
   /** Campo sem resultado (XE, TC) ou com resultado a calcular (INDEX). */
   const campo = (instr, { resultado = false } = {}) => [
@@ -130,14 +193,26 @@ export async function docx(args) {
   const refLigada = modoRef === 'romano' || modoRef === 'arabico';
   // Em pontos no livro.yaml; o OOXML conta em meios-pontos.
   const corpoRef = Math.round(Number(cfg.referencia_biblica_corpo || 9) * 2) || 18;
-  const comSumario = sim(cfg.sumario);
-  const comIndice = texto(cfg.indice).toLowerCase() === 'personagens';
+  // O ebook sempre tem sumario, porque nele o sumario e a navegacao; e nunca tem
+  // indice, que e uma lista de numeros de pagina.
+  const comSumario = ebook || sim(cfg.sumario);
+  const comIndice = !ebook && texto(cfg.indice).toLowerCase() === 'personagens';
   const fichas = comIndice ? fichasDoIndice(canon(raiz).personagens, cfg.indice_excluir) : new Map();
 
   // Sumario e indice sao campos do Word: o numero de pagina so existe depois
   // que alguem pagina o texto. O TOC le campos TC, e nao os titulos, para a
   // entrada sair em texto limpo, sem herdar corpo e caixa do divisor.
-  const entradaSumario = (t, nivel) => campo(`TC "${limparCampo(t)}" \\f S \\l ${nivel}`);
+  //
+  // No ebook a entrada e um marcador, e o sumario e escrito aqui mesmo com um
+  // link para cada um. Pedir o link ao Word (`\h` no TOC) nao cria nenhum quando
+  // o sumario vem de campos TC — medido no Word 16 em 2026-12-29.
+  const linksDoSumario = [];
+  const entradaSumario = (t, nivel) => {
+    if (!ebook) return campo(`TC "${limparCampo(t)}" \\f S \\l ${nivel}`);
+    const ancora = `sumario_${linksDoSumario.length + 1}`;
+    linksDoSumario.push({ texto: limparCampo(t), nivel, ancora });
+    return marcador(ancora);
+  };
   let entradas = 0;
   let marcasIndice = 0;
 
@@ -334,7 +409,9 @@ export async function docx(args) {
   }));
   // A revisao no rosto e a resposta a pergunta que o leitor externo faz
   // primeiro: "e este que eu ja li?". Le o registro; nunca calcula.
-  const rev = revisaoAtual(raiz);
+  // Quem compra o livro nao le revisao: na publicacao ela so sai no console.
+  const revRegistrada = revisaoAtual(raiz);
+  const rev = publicacao ? null : revRegistrada;
   if (rev) {
     filhos.push(new Paragraph({
       alignment: AlignmentType.CENTER, spacing: { before: 400 },
@@ -355,7 +432,11 @@ export async function docx(args) {
   }
 
   // --------------------------------------------------------------- sumario
-  if (comSumario) {
+  // No ebook as entradas so se conhecem depois dos capitulos: guarda o lugar.
+  let lugarDoSumario = null;
+  if (ebook) {
+    lugarDoSumario = filhos.length;
+  } else if (comSumario) {
     filhos.push(rubrica('Sumário', 1200));
     filhos.push(new TableOfContents('Sumário', { tcFieldIdentifier: 'S', tcFieldLevelRange: '1-2' }));
   }
@@ -505,9 +586,24 @@ export async function docx(args) {
     fim.push(new Paragraph({ children: campo('INDEX \\h "A" \\c "1" \\z "1046"', { resultado: true }) }));
   }
 
+  if (ebook) {
+    filhos.splice(lugarDoSumario, 0,
+      new Paragraph({
+        pageBreakBefore: true, spacing: { before: 1200, after: 300 }, alignment: AlignmentType.CENTER,
+        children: marcador('toc', [
+          new TextRun({ text: 'Sumário', font: SERIF, size: 22, allCaps: true, characterSpacing: 40, color: '666666' }),
+        ]),
+      }),
+      ...linksDoSumario.map((e) => new Paragraph({
+        style: `TOC${e.nivel}`,
+        children: [new InternalHyperlink({ anchor: e.ancora, children: [new TextRun({ text: e.texto, font: SERIF })] })],
+      })));
+  }
+
   // O rodape e o mesmo em todas as secoes; cada uma recebe o seu, porque secao
   // sem rodape declarado depende de heranca que nem todo leitor de DOCX faz.
-  const rodape = () => ({
+  // Ebook nao tem pagina fixa, entao nao tem rodape.
+  const rodape = () => (ebook ? undefined : {
     default: new Footer({
       children: [new Paragraph({
         alignment: AlignmentType.CENTER,
@@ -518,7 +614,8 @@ export async function docx(args) {
       })],
     }),
   });
-  const pagina = { size: A5, margin: MARGENS };
+  const medida = MIOLOS[publicacao?.miolo || 'a5'];
+  const pagina = { size: medida.pagina, margin: medida.margem };
   const secoesDoc = [{ properties: { type: SectionType.CONTINUOUS, page: pagina }, footers: rodape(), children: filhos }];
   if (final) {
     secoesDoc.push({
@@ -537,8 +634,10 @@ export async function docx(args) {
   const doc = new Document({
     creator: texto(cfg.autor),
     title: [texto(cfg.titulo), texto(cfg.subtitulo)].filter(Boolean).join(' — '),
-    description: 'Versao de leitura — nao publicada.',
-    features: comSumario || comIndice ? { updateFields: true } : undefined,
+    ...(publicacao
+      ? { lastModifiedBy: texto(cfg.autor) }
+      : { description: 'Versao de leitura — nao publicada.' }),
+    features: !ebook && (comSumario || comIndice) ? { updateFields: true } : undefined,
     styles: {
       default: { document: { run: { font: SERIF, size: 21 } } },
       paragraphStyles: [
@@ -550,6 +649,11 @@ export async function docx(args) {
     },
     sections: secoesDoc,
   });
+
+  if (publicacao) {
+    await gravarDocx(raiz, publicacao.alvo, () => Packer.toBuffer(doc));
+    return { capitulos: caps.length, links: linksDoSumario.length, revisao: revRegistrada };
+  }
 
   // O nome carrega a revisao: dois DOCX de revisoes diferentes nunca mais tem
   // o mesmo nome. Sem revisao registrada, sai com o nome antigo e AVISA — nao
@@ -577,34 +681,7 @@ export async function docx(args) {
     ? `${miolo} — revisao ${rev.numero}.docx`
     : `${miolo} — versao de leitura.docx`;
   const alvo = join(raiz, 'manuscrito', nome);
-  // Caminho acima do limite classico do Windows: o Node escreve (o libuv passa
-  // por cima do MAX_PATH) e o Word por COM nao abre — sucesso aparente, arquivo
-  // inutilizavel. A ADR-2026-12-07 decidiu recusar, com o numero medido.
-  const LIMITE_CAMINHO = 260;
-  if (resolve(alvo).length > LIMITE_CAMINHO) {
-    throw new Erro([
-      `o caminho do arquivo teria ${resolve(alvo).length} caracteres, e o limite do Windows e ${LIMITE_CAMINHO}.`,
-      '       O Node escreveria o arquivo, mas o Word (que o `bookfw pdf` usa) nao',
-      '       o abriria, e o Explorer diria que o caminho nao existe.',
-      '       Encurte o `titulo` ou o `subtitulo` do livro.yaml, ou mova o projeto',
-      '       para uma pasta mais curta.',
-    ].join(String.fromCharCode(10)));
-  }
-  mkdirSync(join(raiz, 'manuscrito'), { recursive: true });
-  // O leitor costuma estar com o arquivo anterior aberto no Word quando pede
-  // a versao nova. No Windows isso e EBUSY, e o stack trace cru nao ajuda
-  // ninguem a entender que basta fechar o documento.
-  try {
-    writeFileSync(alvo, await Packer.toBuffer(doc));
-  } catch (e) {
-    if (e.code === 'EBUSY' || e.code === 'EPERM' || e.code === 'EACCES') {
-      throw new Erro([
-        `${rel(raiz, alvo)} esta aberto em outro programa.`,
-        '       Feche o arquivo (Word costuma ser o culpado) e rode de novo.',
-      ].join(String.fromCharCode(10)));
-    }
-    throw e;
-  }
+  await gravarDocx(raiz, alvo, () => Packer.toBuffer(doc));
 
   // A contagem nao e enfeite: e o unico jeito de o carimbo sumindo virar
   // numero em vez de descoberta na leitura do arquivo pronto.

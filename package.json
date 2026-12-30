@@ -7,7 +7,7 @@
     "bookfw": "bin/bookfw.mjs"
   },
   "scripts": {
-    "test": "node test/smoke.mjs",
+    "test": "node test/smoke.mjs && node test/publicar.mjs",
     "lint": "node tools/lint.mjs",
     "check": "npm run lint && npm test"
   },
