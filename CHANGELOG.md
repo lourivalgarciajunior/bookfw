@@ -1,5 +1,18 @@
 # Changelog
 
+## Não lançado
+
+### Novo
+
+- **`bookfw publicar`** gera ebook, miolo e capa do impresso em
+  `manuscrito/publicacao/`, sem marca de revisão. O ebook leva sumário com links;
+  o miolo sai em 6×9 ou A5 (`miolo:` no `livro.yaml`, ou `--miolo`); a lombada usa
+  as páginas contadas no PDF. Capítulo com ressalva recusa a publicação.
+- **`bookfw capa --formato impressao --paginas N`** calcula a lombada pelo número
+  real de páginas, centraliza o título nela e grava a capa em PDF.
+
+Sem as opções novas, `docx` e `capa` geram o mesmo que antes.
+
 ## 0.10.5 — 2026-11-28
 
 ### Corrigido

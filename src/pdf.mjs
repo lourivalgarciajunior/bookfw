@@ -13,9 +13,10 @@
  * LibreOffice, Word por automacao COM no Windows, ou um conversor proprio
  * chamado com `<entrada.docx> <saida.pdf>`. Nenhum caminho passa por shell.
  */
-import { closeSync, existsSync, openSync, readSync, readdirSync, statSync } from 'node:fs';
+import { closeSync, existsSync, openSync, readFileSync, readSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { inflateSync } from 'node:zlib';
 import { Erro, acharProjeto, c, lerConfig, rel } from './core.mjs';
 import { lerRevisoes } from './revisao.mjs';
 
@@ -203,6 +204,47 @@ function converter(conv, lote) {
   if (conv.tipo === 'word') return converterWord(lote);
   if (conv.tipo === 'soffice') return converterSoffice(conv, lote);
   return converterProprio(conv, lote);
+}
+
+/**
+ * Converte um DOCX so, e devolve o conversor usado. So vale o PDF que nasceu ou
+ * mudou agora: o antigo, com o numero de paginas antigo, viraria lombada errada.
+ */
+export function converterUm(docx, pdf, pedido) {
+  const conv = resolverConversor(typeof pedido === 'string' ? pedido : (process.env.BOOKFW_PDF_CONVERSOR || ''));
+  const antes = existsSync(pdf) ? statSync(pdf).mtimeMs : null;
+  const erro = converter(conv, [{ docx, pdf }]).get(pdf);
+  if (erro || !pareceUmPdf(pdf) || statSync(pdf).mtimeMs === antes) {
+    throw new Erro(`PDF nao gerado por ${conv.rotulo}: ${erro || 'o conversor nao produziu um PDF'}\n       O arquivo pode estar aberto em outro programa.`);
+  }
+  return conv;
+}
+
+/**
+ * Paginas de um PDF, contadas nos objetos `/Type /Page`. O Word e o LibreOffice
+ * podem guardar esses objetos dentro de um fluxo comprimido (`/ObjStm`), entao
+ * ele e aberto tambem. Devolve 0 quando nao acha nenhuma: quem chama recusa, em
+ * vez de fazer lombada de livro vazio.
+ */
+export function paginasDoPdf(caminho) {
+  const bytes = readFileSync(caminho);
+  const bruto = bytes.toString('latin1');
+  const contar = (t) => (t.match(/\/Type\s*\/Page(?![A-Za-z])/g) || []).length;
+  let total = 0;
+  let resto = 0;
+  for (const m of bruto.matchAll(/stream\r?\n/g)) {
+    if (m.index < resto || bruto.slice(m.index - 3, m.index) === 'end') continue;
+    const cabeca = bruto.slice(Math.max(resto, bruto.lastIndexOf(' obj', m.index)), m.index);
+    const ini = m.index + m[0].length;
+    const fim = bruto.indexOf('endstream', ini);
+    if (fim < 0) break;
+    total += contar(bruto.slice(resto, m.index));
+    if (/\/Type\s*\/ObjStm/.test(cabeca)) {
+      try { total += contar(inflateSync(bytes.subarray(ini, fim)).toString('latin1')); } catch { /* fluxo que nao e Flate */ }
+    }
+    resto = fim;
+  }
+  return total + contar(bruto.slice(resto));
 }
 
 export async function pdf(args) {

@@ -1,14 +1,14 @@
 ---
-status: Open
+status: Done
 date: 2026-12-30
 author: "Lourival Garcia"
 adr: "docs/adr/ADR-2026-12-30-publicacao-e-um-comando-proprio-que-gera-ebook-miolo-e-capa-sem-marca-de-revisao.md"
-roadmap: "docs/roadmaps/wip/ROADMAP-2026-12-30-bookfw-publicar-gera-ebook-miolo-e-capa-prontos-para-a-loja.md"
+roadmap: "docs/roadmaps/done/ROADMAP-2026-12-30-bookfw-publicar-gera-ebook-miolo-e-capa-prontos-para-a-loja.md"
 ---
 
 # REQ: bookfw publicar gera ebook miolo e capa prontos para a loja
 
-> Date: 2026-12-30 | Status: Open
+> Date: 2026-12-30 | Status: Done
 
 ## Motivation
 
@@ -20,24 +20,24 @@ dois livros na fila.
 
 ## Acceptance Criteria
 
-- [ ] `bookfw publicar` gera ebook, miolo e capa em `manuscrito/publicacao/`;
+- [x] `bookfw publicar` gera ebook, miolo e capa em `manuscrito/publicacao/`;
       `--formato` escolhe quais.
-- [ ] Nenhum dos arquivos traz numero ou nota de revisao, "versao de leitura" nem
+- [x] Nenhum dos arquivos traz numero ou nota de revisao, "versao de leitura" nem
       "nao publicada", no texto ou nos metadados.
-- [ ] Capitulo com `verificar:` ou `ESPECIME` recusa a publicacao e e nomeado;
+- [x] Capitulo com `verificar:` ou `ESPECIME` recusa a publicacao e e nomeado;
       capitulo com prosa fora do corte e avisado.
-- [ ] O miolo sai em 6x9 por padrao e em A5 com `miolo: a5` ou `--miolo a5`; valor
+- [x] O miolo sai em 6x9 por padrao e em A5 com `miolo: a5` ou `--miolo a5`; valor
       desconhecido e erro.
-- [ ] O ebook tem um link interno por entrada do sumario, todos com destino, sem
+- [x] O ebook tem um link interno por entrada do sumario, todos com destino, sem
       numero de pagina, sem campo do Word e sem indice de nomes.
-- [ ] `bookfw capa --formato impressao --paginas N` usa N na lombada, centraliza o
+- [x] `bookfw capa --formato impressao --paginas N` usa N na lombada, centraliza o
       titulo com folga de 0,0625 polegada de cada lado e grava o PDF da capa na
       medida do papel.
-- [ ] O `publicar` conta as paginas no PDF do miolo e as usa na capa.
-- [ ] `docx` e `capa` sem as opcoes novas geram o mesmo conteudo de antes.
-- [ ] Comparado com `manuscrito/publicacao/` de "Ninguem nasce santo", o resultado
+- [x] O `publicar` conta as paginas no PDF do miolo e as usa na capa.
+- [x] `docx` e `capa` sem as opcoes novas geram o mesmo conteudo de antes.
+- [x] Comparado com `manuscrito/publicacao/` de "Ninguem nasce santo", o resultado
       tem o mesmo texto, 110 paginas em 6x9 e a mesma medida de capa.
-- [ ] README e CHANGELOG descrevem o comando; `npm run check` e `trackfw validate`
+- [x] README e CHANGELOG descrevem o comando; `npm run check` e `trackfw validate`
       passam.
 
 ## Negative scope — o que esta REQ NAO faz
@@ -57,4 +57,4 @@ ADR: docs/adr/ADR-2026-12-30-publicacao-e-um-comando-proprio-que-gera-ebook-miol
 
 ## Linked Roadmap
 
-Roadmap: docs/roadmaps/wip/ROADMAP-2026-12-30-bookfw-publicar-gera-ebook-miolo-e-capa-prontos-para-a-loja.md
+Roadmap: docs/roadmaps/done/ROADMAP-2026-12-30-bookfw-publicar-gera-ebook-miolo-e-capa-prontos-para-a-loja.md

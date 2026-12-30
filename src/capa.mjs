@@ -7,10 +7,11 @@
  * O SVG e a fonte da verdade. PNG e derivado dele, em medida diferente. Ver
  * ADR-2026-08-31 sobre capa como SVG governado pela obra.
  */
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
+import { deflateSync } from 'node:zlib';
 import { Erro, acharProjeto, c, canon, capitulos, escrever, hoje, lerConfig, planoDiretor, promessas, rel } from './core.mjs';
 
 /** Secao `## Titulo` do corpo de um artefato, sem o cabecalho. */
@@ -261,6 +262,77 @@ export function lombadaDe(paginas) {
   return Math.round(paginas * ESPESSURA_PAGINA);
 }
 
+/** Folga entre o texto e cada dobra da lombada: 0,0625 polegada. */
+const FOLGA_LOMBADA = 0.0625 * DPI;
+/** Abaixo disto a loja nao aceita texto na lombada. */
+const PAGINAS_PARA_TEXTO = 79;
+/** Canto inferior direito do verso, onde a loja imprime o codigo de barras. */
+const CODIGO_DE_BARRAS = { largura: 2 * DPI, altura: 1.2 * DPI, borda: 0.25 * DPI };
+
+/**
+ * O titulo na lombada de tamanho conhecido: o maior corpo que deixa a folga dos
+ * dois lados, com a linha de base deslocada para o CENTRO DAS LETRAS cair no
+ * centro da lombada. Com a linha de base no centro, o titulo ficava encostado
+ * numa das dobras. Subida e descida sao as da Georgia; maiuscula acentuada sobe
+ * mais. Os 10% cobrem a fonte que substitui a Georgia onde ela nao existe.
+ */
+export function textoDaLombada(titulo, lombada, paginas) {
+  if (paginas < PAGINAS_PARA_TEXTO) return null;
+  const subida = /\p{Lu}\p{M}/u.test(String(titulo).normalize('NFD')) ? 0.95 : 0.757;
+  const descida = 0.216;
+  const corpo = Math.floor(Math.min(
+    (lombada - FOLGA_LOMBADA * 2) / ((subida + descida) * 1.1),
+    lombada * 0.62,
+    (TRIM.altura * 0.9) / (Math.max(1, String(titulo).length) * 0.52),
+  ));
+  return { corpo, deslocamento: Math.round((corpo * (subida - descida)) / 2) };
+}
+
+/** `--paginas`: o numero real, para a capa que vai para a grafica. */
+function paginasPedidas(valor) {
+  if (valor === undefined) return null;
+  const n = Number(valor);
+  if (!Number.isInteger(n) || n < 24) throw new Erro(`--paginas deve ser um numero inteiro de paginas, a partir de 24. Veio "${valor}".`);
+  return n;
+}
+
+/**
+ * PDF de uma pagina com a capa inteira como imagem, sem dependencia. A pagina tem
+ * a medida exata do papel; a imagem, arredondada para pixel inteiro, passa dela
+ * por fracao de pixel e e centralizada, para nao sobrar fio branco na borda.
+ */
+export function pdfDaCapa({ rgba, largura, altura, paginas, titulo = '', autor = '' }) {
+  const rgb = Buffer.alloc(largura * altura * 3);
+  for (let i = 0, j = 0; j < rgb.length; i += 4, j += 3) {
+    rgb[j] = rgba[i]; rgb[j + 1] = rgba[i + 1]; rgb[j + 2] = rgba[i + 2];
+  }
+  const pt = (pol) => Number((pol * 72).toFixed(3));
+  const W = pt(12 + 0.25 + (paginas * ESPESSURA_PAGINA) / DPI);
+  const H = pt(9.25);
+  const iw = pt(largura / DPI);
+  const ih = pt(altura / DPI);
+  const desenho = `q ${iw} 0 0 ${ih} ${((W - iw) / 2).toFixed(3)} ${((H - ih) / 2).toFixed(3)} cm /Im0 Do Q`;
+  const imagem = deflateSync(rgb);
+  const hex = (s) => `<${Buffer.from(`\ufeff${s}`, 'utf16le').swap16().toString('hex')}>`;
+  const objetos = [
+    ['<< /Type /Catalog /Pages 2 0 R >>'],
+    ['<< /Type /Pages /Kids [3 0 R] /Count 1 >>'],
+    [`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 5 0 R >> >> /Contents 4 0 R >>`],
+    [`<< /Length ${desenho.length} >>\nstream\n`, desenho, '\nendstream'],
+    [`<< /Type /XObject /Subtype /Image /Width ${largura} /Height ${altura} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length ${imagem.length} >>\nstream\n`, imagem, '\nendstream'],
+    [`<< /Title ${hex(titulo)} /Author ${hex(autor)} >>`],
+  ];
+  const partes = [Buffer.from('%PDF-1.4\n%\xe2\xe3\xcf\xd3\n', 'latin1')];
+  let pos = partes[0].length;
+  const por = (x) => { const b = Buffer.isBuffer(x) ? x : Buffer.from(x, 'latin1'); partes.push(b); pos += b.length; };
+  const inicio = [];
+  objetos.forEach((o, i) => { inicio.push(pos); por(`${i + 1} 0 obj\n`); o.forEach(por); por('\nendobj\n'); });
+  const xref = pos;
+  por(`xref\n0 ${objetos.length + 1}\n0000000000 65535 f \n${inicio.map((x) => `${String(x).padStart(10, '0')} 00000 n \n`).join('')}`);
+  por(`trailer\n<< /Size ${objetos.length + 1} /Root 1 0 R /Info 6 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  return Buffer.concat(partes);
+}
+
 function svgFrente({ largura, altura, cfg, arte, paleta, escurecer = ESCURECER_PADRAO, x = 0 }) {
   const p = [];
   const margem = Math.round(largura * 0.1);
@@ -319,6 +391,17 @@ function svgFrente({ largura, altura, cfg, arte, paleta, escurecer = ESCURECER_P
   return { svg: p.join('\n  '), subtitulo };
 }
 
+/** Onde o texto da quarta capa termina, para saber se ele invade o codigo de barras. */
+export function versoInvadeCodigo(blurb) {
+  const corpo = Math.round(TRIM.largura * 0.038);
+  const margem = Math.round(TRIM.largura * 0.12);
+  const linhas = quebrar(blurb || '', corpo, TRIM.largura - margem * 2).slice(0, 18);
+  const topoDoCodigo = TRIM.altura - CODIGO_DE_BARRAS.borda - CODIGO_DE_BARRAS.altura;
+  const esquerdaDoCodigo = TRIM.largura - CODIGO_DE_BARRAS.borda - CODIGO_DE_BARRAS.largura;
+  return linhas.some((l, i) => Math.round(TRIM.altura * 0.3) + i * corpo * 1.6 + corpo * 0.25 > topoDoCodigo
+    && margem + l.length * corpo * 0.52 > esquerdaDoCodigo);
+}
+
 /**
  * Quarta capa: e onde o leitor decide comprar, entao nao pode sair em branco.
  * O texto e a promessa ao leitor declarada no plano diretor — o mesmo contrato
@@ -344,32 +427,36 @@ function svgVerso({ largura, altura, paleta, blurb, autor }) {
   return p.join('\n  ');
 }
 
-export function svgDaCapa({ formato, cfg, arte, palavras, blurb, escurecer = ESCURECER_PADRAO }) {
+export function svgDaCapa({ formato, cfg, arte, palavras, blurb, escurecer = ESCURECER_PADRAO, paginasReais = null }) {
   const paleta = paletaDe(cfg.genero);
   const abre = (w, h) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">`;
 
   if (formato === 'impressao') {
     // Capa espalhada: verso + lombada + frente, com sangria em volta de tudo.
-    const paginas = paginasDe(palavras);
+    const paginas = paginasReais || paginasDe(palavras);
     const lombada = lombadaDe(paginas);
     const w = TRIM.largura * 2 + lombada + SANGRIA * 2;
     const h = TRIM.altura + SANGRIA * 2;
     const xFrente = SANGRIA + TRIM.largura + lombada;
     // 0.62 da largura da lombada: a 0.42 o titulo saia com 25px numa lombada de
     // 59, ilegivel na prateleira. O limite e caber na lombada, nao ser discreto.
-    const corpoLombada = Math.round(lombada * 0.62);
+    // Com paginas reais a capa vai para a grafica: valem a folga e o centro.
+    const naLombada = paginasReais
+      ? textoDaLombada(cfg.titulo, lombada, paginas)
+      : (lombada > 40 ? { corpo: Math.round(lombada * 0.62), deslocamento: 0 } : null);
+    const xLombada = SANGRIA + TRIM.largura + lombada / 2;
     const frente = svgFrente({ largura: TRIM.largura, altura: TRIM.altura, cfg, arte, paleta, escurecer, x: xFrente });
-    return { paginas, lombada, largura: w, altura: h, subtitulo: frente.subtitulo, svg: [
+    return { paginas, lombada, naLombada, largura: w, altura: h, subtitulo: frente.subtitulo, svg: [
       abre(w, h),
       `  <rect width="${w}" height="${h}" fill="${paleta.fundo}"/>`,
       `  <g transform="translate(0,${SANGRIA})">`,
       `  <g transform="translate(${SANGRIA},0)">${svgVerso({ largura: TRIM.largura, altura: TRIM.altura, paleta, blurb, autor: cfg.autor })}</g>`,
       `  ${frente.svg}`,
       // lombada: so entra texto se houver espaco de sobra para ele ser legivel
-      lombada > 40
-        ? `  <text x="${SANGRIA + TRIM.largura + lombada / 2}" y="${TRIM.altura / 2}" font-family="Georgia, serif"`
-          + ` font-size="${corpoLombada}" fill="${paleta.texto}" text-anchor="middle"`
-          + ` transform="rotate(90 ${SANGRIA + TRIM.largura + lombada / 2} ${TRIM.altura / 2})">${escapar(cfg.titulo)}</text>`
+      naLombada
+        ? `  <text x="${xLombada}" y="${TRIM.altura / 2 + naLombada.deslocamento}" font-family="Georgia, serif"`
+          + ` font-size="${naLombada.corpo}" fill="${paleta.texto}" text-anchor="middle"`
+          + ` transform="rotate(90 ${xLombada} ${TRIM.altura / 2})">${escapar(cfg.titulo)}</text>`
         : '',
       `  </g>`,
       '</svg>',
@@ -407,8 +494,10 @@ async function carregarResvg(raiz) {
 
 const FORMATOS = ['ebook', 'impressao', 'miniatura', 'svg'];
 
-export async function capa(args) {
+/** `destinoPdf` e do `publicar`: o PDF da capa sai junto do miolo. */
+export async function capa(args, destinoPdf = null) {
   const raiz = acharProjeto();
+  const paginasReais = paginasPedidas(args.paginas);
   const cfg = lerConfig(raiz);
   const caps = capitulos(raiz);
   const palavras = caps.reduce((a, x) => a + x.palavras, 0);
@@ -418,6 +507,7 @@ export async function capa(args) {
   const pedidos = [...new Set((args.formato ? String(args.formato).split(',') : ['ebook'])
     .map((x) => x.trim()).map((x) => (x === 'svg' ? 'ebook' : x)))];
   for (const f of pedidos) if (!FORMATOS.includes(f)) throw new Erro(`--formato deve ser um de ${FORMATOS.join(', ')}`);
+  if (paginasReais && !pedidos.includes('impressao')) throw new Erro('--paginas so vale com --formato impressao: e a lombada que depende dela.');
   const soSvg = Boolean(args.formato) && String(args.formato).split(',').every((x) => x.trim() === 'svg');
 
   // A calibragem do veu e da OBRA, nao da linha de comando: sem lugar para
@@ -456,24 +546,43 @@ export async function capa(args) {
   const gerados = [];
   let avisoLombada = '';
   const subtitulos = [];
+  const avisosDaGrafica = [];
 
   // O SVG sai sempre, em todo formato: e a fonte da verdade, e e a capa de
   // impressao — a que mais precisa de ajuste fino — que antes so tinha PNG.
   for (const formato of pedidos) {
-    const r = svgDaCapa({ formato, cfg, arte, palavras, blurb, escurecer });
+    const r = svgDaCapa({ formato, cfg, arte, palavras, blurb, escurecer, paginasReais });
     if (r.subtitulo) subtitulos.push(r.subtitulo);
-    if (formato === 'impressao') avisoLombada = `${r.paginas} paginas estimadas, lombada de ${r.lombada}px (${(r.lombada / DPI).toFixed(3)}in)`;
+    if (formato === 'impressao') avisoLombada = `${r.paginas} paginas ${paginasReais ? 'informadas, papel branco' : 'estimadas'}, lombada de ${r.lombada}px (${(r.lombada / DPI).toFixed(3)}in)`;
+    if (formato === 'impressao' && paginasReais) {
+      if (!r.naLombada) avisosDaGrafica.push(`lombada sem titulo: com menos de ${PAGINAS_PARA_TEXTO} paginas nao cabe texto nela`);
+      else if (r.naLombada.corpo < (7 / 72) * DPI) avisosDaGrafica.push(`titulo da lombada com ${((r.naLombada.corpo * 72) / DPI).toFixed(1)} pt, pequeno para ler`);
+      if (versoInvadeCodigo(blurb)) avisosDaGrafica.push('o texto da quarta capa entra na area do codigo de barras — encurte a Promessa do plano diretor');
+    }
     gerados.push(escrever(join(raiz, 'capa', `${base}-${formato}.svg`), r.svg));
     if (!Resvg) continue;
-    const png = new Resvg(r.svg, { fitTo: { mode: 'width', value: r.largura }, font: { loadSystemFonts: true } })
-      .render().asPng();
-    gerados.push(escrever(join(raiz, 'capa', `${base}-${formato}.png`), png));
+    const imagem = new Resvg(r.svg, { fitTo: { mode: 'width', value: r.largura }, font: { loadSystemFonts: true } })
+      .render();
+    gerados.push(escrever(join(raiz, 'capa', `${base}-${formato}.png`), imagem.asPng()));
+    if (formato !== 'impressao' || !paginasReais) continue;
+    const pdf = destinoPdf || join(raiz, 'capa', `${base}-impressao.pdf`);
+    mkdirSync(dirname(pdf), { recursive: true });
+    try {
+      writeFileSync(pdf, pdfDaCapa({
+        rgba: imagem.pixels, largura: imagem.width, altura: imagem.height, paginas: r.paginas, titulo: cfg.titulo, autor: cfg.autor,
+      }));
+    } catch (e) {
+      if (['EBUSY', 'EPERM', 'EACCES'].includes(e.code)) throw new Erro(`${rel(raiz, pdf)} esta aberto em outro programa. Feche e rode de novo.`);
+      throw e;
+    }
+    gerados.push(pdf);
   }
 
   console.log(`${c.green('capa gerada')}  ${gerados.map((g) => rel(raiz, g)).join(', ')}`);
   const origemVeu = args.escurecer !== undefined ? '--escurecer' : (daObra !== undefined && daObra !== '' ? 'livro.yaml' : 'padrao');
   console.log(c.dim(`  ${arquivoArte ? `arte: ${rel(raiz, arquivoArte)} escurecida ${Math.round(escurecer * 100)}% (${origemVeu})` : 'tipografica, sem arte'} | genero ${cfg.genero || 'padrao'}`));
   if (avisoLombada) console.log(c.dim(`  ${avisoLombada}`));
+  for (const a of avisosDaGrafica) console.log(`  ${c.yellow('confira')} ${a}`);
 
   const t = ajustarTitulo(cfg.titulo, EBOOK.largura, EBOOK.altura, EBOOK.largura * 0.8);
   if (t.linhas.length > 1) {
@@ -497,12 +606,13 @@ export async function capa(args) {
     console.log(`  ${c.yellow('subtitulo longo demais')} nem no corpo minimo ele cabe entre o titulo e o fio — encurte o subtitulo ou ajuste o SVG a mao`);
   }
   if (!Resvg && !soSvg) {
-    console.log(`  ${c.yellow('sem rasterizador')} o SVG saiu; PNG precisa do pacote opcional.`);
+    console.log(`  ${c.yellow('sem rasterizador')} o SVG saiu; PNG${paginasReais ? ' e PDF precisam' : ' precisa'} do pacote opcional.`);
     console.log(c.dim('  instale na raiz do projeto do livro:  npm i @resvg/resvg-js'));
   }
   if (!arquivoArte && !args.tipografica) {
     console.log(c.dim('  para usar ilustracao: `bookfw capa brief`, gere a arte e salve em capa/arte.png'));
   }
+  return gerados;
 }
 
 /**

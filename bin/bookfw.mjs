@@ -18,6 +18,7 @@ import { brief } from '../src/brief.mjs';
 import { build } from '../src/build.mjs';
 import { docx } from '../src/docx.mjs';
 import { pdf } from '../src/pdf.mjs';
+import { publicar } from '../src/publicar.mjs';
 import { revisao } from '../src/revisao.mjs';
 
 // fonte unica: duplicar a versao aqui deixou o CLI dizendo 0.1.0 com o pacote em 0.1.1
@@ -41,6 +42,8 @@ const AJUDA = `bookfw ${VERSAO} — governanca de escrita de livros
   bookfw brief <cap> [--cena N]     briefing da cena — o pacote do escritor
   bookfw capa brief                 briefing da capa, derivado da obra
   bookfw capa [--formato <f>]       compoe a capa (svg,ebook,impressao,miniatura)
+  bookfw capa --formato impressao --paginas N
+                                    lombada pelo numero real de paginas, e PDF da capa
   bookfw capa --escurecer 0.1       veu sobre a arte, 0 a 1 (padrao 0.42)
   bookfw style                      mede sua voz sobre samples/
   bookfw status                     kanban, promessas e contagem
@@ -53,6 +56,8 @@ const AJUDA = `bookfw ${VERSAO} — governanca de escrita de livros
   bookfw pdf --conversor <c>        soffice, word, ou executavel proprio <entrada> <saida>
                                     (livro.yaml: referencia_biblica, sumario, indice —
                                     ver README, "A versao de leitura")
+  bookfw publicar                   ebook, miolo e capa para a loja, sem marca de revisao
+  bookfw publicar --formato <f>     so alguns: ebook,impresso,capa (--miolo 6x9 ou a5)
   bookfw revisao "o que mudou"      registra uma revisao da obra — numero, data e nota
                                     (vai no rosto, no rodape e no nome do DOCX)
 
@@ -114,6 +119,7 @@ try {
     case 'build': build(args); break;
     case 'docx': await docx(args); break;
     case 'pdf': await pdf(args); break;
+    case 'publicar': await publicar(args); break;
     case 'revisao': revisao(args); break;
     case 'version': case '--version': case '-v': console.log(VERSAO); break;
     case undefined: case 'help': case '--help': case '-h': console.log(AJUDA); break;
